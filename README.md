@@ -42,10 +42,10 @@
 4. Первый запуск идёт под root, потому что пользователя `ops` ещё нет. После него вход под root и по паролю закрыт:
 
    ```bash
-   ansible-playbook playbooks/server.yml -e "target=client-shop" -u root --ask-vault-pass
+   ansible-playbook playbooks/server.yml -e "target=client-shop" -e "ansible_user=root" --ask-vault-pass
    ```
 
-   Дальше в инвентаре остаётся `ansible_user: "ops"`.
+   Именно `-e`, а не `-u root`: `ansible_user` из инвентаря важнее ключа `-u`. Дальше запуск идёт без этого параметра, под `ops`. Если роль сообщает `Reboot required`, сервер нужно перезагрузить, чтобы применилось новое ядро.
 
 5. Развернуть сайт на сервере:
 

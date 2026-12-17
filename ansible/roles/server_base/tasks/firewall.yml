@@ -11,6 +11,16 @@
   delay: 10
   until: "server_base_firewall_packages_result is succeeded"
 
+- name: "Keep martian packet logging when ufw reloads its sysctl file"
+  ansible.builtin.lineinfile:
+    path: "/etc/ufw/sysctl.conf"
+    regexp: "^net/ipv4/conf/{{ item }}/log_martians="
+    line: "net/ipv4/conf/{{ item }}/log_martians=1"
+    state: "present"
+  loop:
+    - "all"
+    - "default"
+
 - name: "Allow SSH only from trusted addresses"
   community.general.ufw:
     rule: "allow"

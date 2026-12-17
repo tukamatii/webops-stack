@@ -29,3 +29,24 @@
     owner: "root"
     group: "root"
     mode: "0644"
+
+- name: "Install pending updates"
+  ansible.builtin.apt:
+    upgrade: "safe"
+    update_cache: true
+    cache_valid_time: 3600
+  register: "server_base_upgrade_result"
+  retries: 3
+  delay: 10
+  until: "server_base_upgrade_result is succeeded"
+  when: "server_base_upgrade_on_run | bool"
+
+- name: "Check whether a reboot is required"
+  ansible.builtin.stat:
+    path: "/var/run/reboot-required"
+  register: "server_base_reboot_required"
+
+- name: "Report pending reboot"
+  ansible.builtin.debug:
+    msg: "Reboot required to apply updated kernel or libraries"
+  when: "server_base_reboot_required.stat.exists"

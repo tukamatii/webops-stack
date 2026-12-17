@@ -44,12 +44,24 @@
     password_lock: true
   when: "server_base_lock_root_password | bool"
 
-- name: "Set restrictive default umask"
+- name: "Set umask and password policy in login.defs"
   ansible.builtin.lineinfile:
     path: "/etc/login.defs"
-    regexp: "^UMASK\\s"
-    line: "UMASK 027"
+    regexp: "^#?\\s*{{ item.key }}\\s"
+    line: "{{ item.key }} {{ item.value }}"
     state: "present"
+  loop: "{{ server_base_login_defs | dict2items }}"
+
+- name: "Set login banners"
+  ansible.builtin.copy:
+    dest: "{{ item }}"
+    content: "{{ server_base_login_banner }}\n"
+    owner: "root"
+    group: "root"
+    mode: "0644"
+  loop:
+    - "/etc/issue"
+    - "/etc/issue.net"
 
 - name: "Allow cron and at only for root"
   ansible.builtin.copy:
@@ -65,6 +77,7 @@
 - name: "Restrict cron directories"
   ansible.builtin.file:
     path: "{{ item }}"
+    state: "directory"
     owner: "root"
     group: "root"
     mode: "0700"

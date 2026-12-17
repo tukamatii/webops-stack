@@ -1,7 +1,7 @@
 ---
 - name: "Install base and security packages"
   ansible.builtin.package:
-    name: "{{ server_base_packages + ['apparmor', 'apparmor-utils', 'chrony', 'needrestart', 'lynis'] }}"
+    name: "{{ server_base_packages + server_base_security_packages }}"
     state: "present"
     update_cache: true
   register: "server_base_packages_result"
@@ -10,9 +10,29 @@
   until: "server_base_packages_result is succeeded"
 
 - name: "Remove unneeded network services and clients"
-  ansible.builtin.package:
+  ansible.builtin.apt:
     name: "{{ server_base_removed_packages }}"
     state: "absent"
+    purge: true
+
+- name: "Purge unused dependencies"
+  ansible.builtin.apt:
+    autoremove: true
+    purge: true
+
+- name: "Find packages with leftover config files"
+  ansible.builtin.command:
+    cmd: "dpkg-query -W -f '${db:Status-Abbrev} ${Package}\n'"
+  register: "server_base_dpkg_status"
+  changed_when: false
+
+- name: "Purge leftover config files of removed packages"
+  ansible.builtin.command:
+    cmd: "dpkg --purge {{ server_base_rc_packages | join(' ') }}"
+  vars:
+    server_base_rc_packages: "{{ server_base_dpkg_status.stdout_lines | select('match', '^rc ') | map('split', ' ') | map('last') | list }}"
+  when: "server_base_rc_packages | length > 0"
+  changed_when: true
 
 - name: "Set timezone"
   community.general.timezone:

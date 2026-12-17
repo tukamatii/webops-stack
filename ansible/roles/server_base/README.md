@@ -10,7 +10,7 @@
 - В SSH оставлены только современные алгоритмы: постквантовый обмен ключами (`mlkem768x25519` на OpenSSH 9.9+, `sntrup761x25519`), ChaCha20 и AES-GCM, MAC с encrypt-then-mac. DH-модули короче 3072 бит и ключи хоста ECDSA/DSA удалены.
 - Проброс агента, X11, туннели и удалённый проброс портов запрещены. Локальный проброс оставлен для SSH-туннеля к мониторингу.
 - sudo пишет журнал в `/var/log/sudo.log` и всегда выделяет pty.
-- cron и at доступны только root, umask по умолчанию 027.
+- cron и at доступны только root, umask по умолчанию 027, баннер при входе, политика паролей в `login.defs` и `pam_pwquality` на случай появления парольных учёток, `pam_tmpdir` для отдельного `/tmp` каждой сессии.
 
 **Сеть**
 
@@ -30,7 +30,8 @@
 - Журнал systemd хранится на диске с ограничением размера.
 - Обновления безопасности ставятся ежедневно, после обновления библиотек службы перезапускаются автоматически (needrestart). Перезагрузка после обновления ядра включается отдельно.
 - AppArmor и синхронизация времени (chrony) включены. Lynis установлен для проверки результата.
-- Удалены telnet, rsh, avahi, cups, rpcbind, nfs-common.
+- При запуске ставятся накопившиеся обновления, роль сообщает, если нужна перезагрузка.
+- Удалены telnet, rsh, avahi, cups, rpcbind, nfs-common, вместе с остатками конфигов ранее удалённых пакетов.
 
 **Docker**
 
@@ -76,7 +77,10 @@
 | `server_base_admin_ssh_keys` | Публичные SSH-ключи администратора | `[]` |
 | `server_base_lock_root_password` | Заблокировать пароль root | `true` |
 | `server_base_packages` | Базовые пакеты | `ca-certificates curl gnupg htop jq rsync vim` |
-| `server_base_removed_packages` | Пакеты, которые удаляются | `telnet rsh-client talk avahi-daemon cups rpcbind nfs-common xinetd` |
+| `server_base_security_packages` | Пакеты защиты и аудита | `apparmor apparmor-utils chrony needrestart lynis debsums apt-show-versions libpam-tmpdir libpam-pwquality` |
+| `server_base_login_defs` | Параметры `/etc/login.defs`, словарь | umask 027, срок пароля 365 дней, раунды SHA-crypt |
+| `server_base_login_banner` | Текст баннера при входе | `Authorized access only. All activity is logged.` |
+| `server_base_removed_packages` | Пакеты, которые удаляются вместе с конфигами | `telnet rsh-client talk avahi-daemon cups rpcbind nfs-common xinetd` |
 | `server_base_ssh_allow_tcp_forwarding` | Проброс портов в SSH: `no`, `local`, `yes` | `local` |
 | `server_base_ssh_client_alive_interval` | Интервал проверки SSH-сессии, секунды | `300` |
 | `server_base_ssh_client_alive_count_max` | Пропущенных проверок до разрыва | `2` |
@@ -87,6 +91,7 @@
 | `server_base_fail2ban_bantime` | Первый бан | `1h` |
 | `server_base_fail2ban_maxretry` | Попыток до бана | `5` |
 | `server_base_fail2ban_recidive_bantime` | Бан повторных нарушителей | `1w` |
+| `server_base_upgrade_on_run` | Ставить накопившиеся обновления при запуске роли | `true` |
 | `server_base_unattended_reboot` | Перезагружать после обновления ядра | `false` |
 | `server_base_unattended_reboot_time` | Время перезагрузки | `04:00` |
 | `server_base_sysctl` | Параметры ядра, словарь | см. `defaults/main.yml` |
@@ -138,3 +143,19 @@ sudo ufw status verbose
 ```
 
 Индекс защищённости Lynis до и после настройки удобно показывать клиенту в отчёте.
+
+## Результат на чистом сервере
+
+Debian 13 в Timeweb Cloud, 1 vCPU, 1 ГБ, Lynis 3.1.4:
+
+| | До | После |
+| --- | --- | --- |
+| Индекс Lynis | 64 | 82 |
+| Предупреждения | 3 | 1 |
+| Рекомендации | 47 | 26 |
+
+Оставшееся предупреждение `PKGS-7388` ложное: Timeweb подключает репозиторий безопасности через `mirror+file://`, и Lynis эту запись не распознаёт. Обновления безопасности при этом ставятся.
+
+Остальные рекомендации касаются разделов диска (`/home`, `/var` отдельно), пароля на GRUB и ограничений systemd-юнитов. Разделы задаются при установке ОС у провайдера, пароль GRUB бесполезен на облачном сервере без физического доступа.
+
+Повторный запуск роли ничего не меняет (`changed=0`), настройки переживают перезагрузку.

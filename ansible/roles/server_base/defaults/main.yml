@@ -11,6 +11,24 @@ server_base_packages:
   - "jq"
   - "rsync"
   - "vim"
+server_base_security_packages:
+  - "apparmor"
+  - "apparmor-utils"
+  - "chrony"
+  - "needrestart"
+  - "lynis"
+  - "debsums"
+  - "apt-show-versions"
+  - "libpam-tmpdir"
+  - "libpam-pwquality"
+server_base_login_defs:
+  UMASK: "027"
+  PASS_MAX_DAYS: "365"
+  PASS_MIN_DAYS: "1"
+  PASS_WARN_AGE: "14"
+  SHA_CRYPT_MIN_ROUNDS: "5000"
+  SHA_CRYPT_MAX_ROUNDS: "50000"
+server_base_login_banner: "Authorized access only. All activity is logged."
 server_base_removed_packages:
   - "telnet"
   - "rsh-client"
@@ -36,6 +54,7 @@ server_base_fail2ban_bantime: "1h"
 server_base_fail2ban_maxretry: 5
 server_base_fail2ban_recidive_bantime: "1w"
 
+server_base_upgrade_on_run: true
 server_base_unattended_reboot: false
 server_base_unattended_reboot_time: "04:00"
 
