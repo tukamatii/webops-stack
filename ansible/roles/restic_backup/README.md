@@ -4,7 +4,7 @@
 
 ## Возможности
 
-- Дамп всех баз из контейнеров MariaDB (`mariadb-dump --single-transaction`) перед снапшотом.
+- Дамп всех баз из контейнеров MySQL (`mysqldump --single-transaction`) перед снапшотом.
 - Снапшот файлов сайта и дампов, исключения по шаблонам.
 - Автоматическая инициализация репозитория при первом запуске.
 - Ротация снапшотов (дневные, недельные, месячные) и `restic check` по части данных.
@@ -15,7 +15,7 @@
 
 - Debian или Ubuntu, пакет `restic` из репозитория дистрибутива.
 - Бакет в S3 и ключи с правами только на него.
-- Для дампа БД: контейнер MariaDB с переменной `MARIADB_ROOT_PASSWORD`, как в `compose/site`.
+- Для дампа БД: контейнер MySQL с переменной `MYSQL_ROOT_PASSWORD`, как в `compose/site`.
 
 ## Структура
 
@@ -34,7 +34,7 @@
 | `restic_backup_s3_secret_key` | Secret key S3 | `""` |
 | `restic_backup_paths` | Каталоги и файлы для бэкапа | `[]` |
 | `restic_backup_exclude` | Шаблоны исключений | `*/cache/* */node_modules/*` |
-| `restic_backup_mariadb_containers` | Контейнеры MariaDB для дампа | `[]` |
+| `restic_backup_mysql_containers` | Контейнеры MySQL для дампа | `[]` |
 | `restic_backup_dump_dir` | Каталог дампов | `/var/backups/db` |
 | `restic_backup_keep_daily` | Сколько дневных снапшотов хранить | `7` |
 | `restic_backup_keep_weekly` | Сколько недельных | `4` |
@@ -68,6 +68,6 @@
         restic_backup_paths:
           - "/opt/site/site"
           - "/opt/site/.env"
-        restic_backup_mariadb_containers:
-          - "shop-mariadb"
+        restic_backup_mysql_containers:
+          - "shop-mysql"
 ```

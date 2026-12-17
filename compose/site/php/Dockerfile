@@ -1,4 +1,4 @@
-FROM php:8.4.28-fpm-trixie
+FROM php:8.5.13-fpm-trixie
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -10,7 +10,7 @@ RUN apt-get update \
         libwebp-dev \
         libzip-dev \
     && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
-    && docker-php-ext-install -j"$(nproc)" bcmath exif gd intl mysqli opcache pdo_mysql zip \
+    && docker-php-ext-install -j"$(nproc)" bcmath exif gd intl mysqli pdo_mysql zip \
     && rm -rf /var/lib/apt/lists/*
 
 COPY php.ini /usr/local/etc/php/conf.d/zz-site.ini

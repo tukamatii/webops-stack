@@ -2,16 +2,16 @@
 
 Шаблон, по которому я подключаю сайт клиента на обслуживание: подготовка VPS, запуск сайта в Docker, ежедневные бэкапы с проверкой и мониторинг доступности.
 
-Рассчитан на небольшие сайты на PHP (WordPress, Laravel, самописные) с MariaDB, по одному сайту на сервер.
+Рассчитан на небольшие сайты на PHP (WordPress, Laravel, самописные) с MySQL, по одному сайту на сервер.
 
 ## Состав
 
 | Каталог | Что внутри |
 | --- | --- |
 | `ansible/roles/server_base` | Усиленная защита сервера по мотивам CIS Benchmark: вход только по ключу, современная криптография SSH, ufw и fail2ban, sysctl и модули ядра, auditd, автоматические обновления, Docker с безопасными настройками по умолчанию. Подробности в [README роли](ansible/roles/server_base/README.md) |
-| `ansible/roles/restic_backup` | Ежедневный бэкап через restic в S3: дамп MariaDB из контейнера, файлы сайта, ротация снапшотов, выборочная проверка данных, пинг в healthchecks |
-| `compose/site` | Сайт: Caddy (автоматический HTTPS), PHP-FPM 8.4 с типовыми расширениями, MariaDB 11.8 LTS |
-| `compose/monitoring` | Uptime Kuma: проверки доступности, срок SSL-сертификатов, уведомления в Telegram |
+| `ansible/roles/restic_backup` | Ежедневный бэкап через restic в S3: дамп MySQL из контейнера, файлы сайта, ротация снапшотов, выборочная проверка данных, пинг в healthchecks |
+| `compose/site` | Сайт: Caddy (автоматический HTTPS), PHP-FPM 8.5 с типовыми расширениями, MySQL 9.7 LTS |
+| `compose/monitoring` | Gatus: проверки сайтов, сертификатов, доменов и SSH, описанные в YAML, уведомления в Telegram |
 
 ## Требования
 
@@ -29,7 +29,7 @@
    ansible-galaxy collection install -r requirements.yml -p collections
    ```
 
-2. Скопировать `inventory/hosts.example.yml` в `inventory/hosts.yml`, вписать адрес сервера, SSH-ключи, путь к бакету и контейнеры MariaDB.
+2. Скопировать `inventory/hosts.example.yml` в `inventory/hosts.yml`, вписать адрес сервера, SSH-ключи, путь к бакету и контейнеры MySQL.
 
 3. Положить секреты в зашифрованный vault, например `inventory/group_vars/clients/vault.yml`:
 
@@ -67,16 +67,16 @@
 
    Файлы сайта лежат в `/opt/site/site` и принадлежат `www-data` (UID 33), от которого работает PHP. На сервере umask 027, поэтому файлы, созданные администратором вручную, PHP не прочитает: их нужно копировать с `--chown=33:33`, как выше. Для WordPress корень сайта совпадает с каталогом, поэтому в `.env` нужно `SITE_WEBROOT="/var/www/site"`.
 
-6. Имя контейнера БД в `restic_backup_mariadb_containers` совпадает с `${SITE_NAME}-mariadb` из `.env`.
+6. Имя контейнера БД в `restic_backup_mysql_containers` совпадает с `${SITE_NAME}-mysql` из `.env`.
 
 ## Сайт: что настроено
 
 - HTTPS-сертификат Caddy получает и продлевает сам.
 - Включены сжатие zstd/gzip и заголовки HSTS, `X-Content-Type-Options`, `Referrer-Policy`. Заголовки `Server`, `X-Powered-By` и `Via` убраны.
 - `.git`, `.env`, `.htaccess`, `composer.json` отдают 404.
-- PHP: OPcache, загрузка файлов до 64 МБ, расширения `bcmath exif gd intl mysqli opcache pdo_mysql zip`.
-- У каждого контейнера есть healthcheck. Caddy стартует после PHP, PHP после MariaDB.
-- Контейнеры запущены с корневой ФС только на чтение, без всех capabilities, кроме нужных (Caddy: порты ниже 1024; PHP и MariaDB: смена пользователя), и с `no-new-privileges`. PHP-воркеры работают от `www-data`, MariaDB от `mysql`. Каталоги для записи: файлы сайта, данные БД и `/tmp` в памяти.
+- PHP 8.5: OPcache (в 8.5 встроен в ядро), загрузка файлов до 64 МБ, расширения `bcmath exif gd intl mysqli pdo_mysql zip`.
+- У каждого контейнера есть healthcheck. Caddy стартует после PHP, PHP после MySQL.
+- Контейнеры запущены с корневой ФС только на чтение, без всех capabilities, кроме нужных (Caddy: порты ниже 1024; PHP и MySQL: смена пользователя), и с `no-new-privileges`. PHP-воркеры работают от `www-data`, MySQL от `mysql`. Каталоги для записи: файлы сайта, данные БД и `/tmp` в памяти.
 - Порты 80 и 443 опубликованы явно на `0.0.0.0` и `[::]`. Остальные порты на сервере по умолчанию публикуются только на localhost.
 - Тестовая страница `site/public/index.php` показывает, что PHP и БД отвечают. Её нужно заменить файлами сайта.
 
@@ -84,7 +84,7 @@
 
 Таймер `restic-backup.timer` запускается каждую ночь в 03:30 со случайной задержкой до 30 минут. Скрипт:
 
-1. снимает дамп всех баз из каждого контейнера MariaDB в `/var/backups/db`;
+1. снимает дамп всех баз из каждого контейнера MySQL в `/var/backups/db`;
 2. создаёт репозиторий при первом запуске;
 3. делает снапшот файлов сайта и дампов;
 4. оставляет 7 дневных, 4 недельных и 6 месячных снапшотов;
@@ -103,27 +103,46 @@ sudo bash -c 'set -a; . /etc/restic/env; restic snapshots'
 
 ```bash
 sudo bash -c 'set -a; . /etc/restic/env; restic restore latest --target /tmp/restore'
-gunzip -c /tmp/restore/var/backups/db/shop-mariadb.sql.gz | docker exec -i shop-mariadb sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb -uroot'
+gunzip -c /tmp/restore/var/backups/db/shop-mysql.sql.gz | docker exec -i shop-mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot'
 ```
 
 Восстановление стоит проверять раз в квартал на отдельном сервере. Бэкап, из которого ни разу не восстанавливали, бэкапом считать нельзя.
 
 ## Мониторинг
 
-Uptime Kuma ставится на отдельный дешёвый VPS, а не на сервер клиента: если упадёт сервер, мониторинг должен это заметить.
+Gatus ставится на отдельный дешёвый VPS, а не на сервер клиента: если упадёт сервер, мониторинг должен это заметить. Все проверки описаны YAML-файлами в `compose/monitoring/config/` и живут в git вместе с остальной инфраструктурой. Gatus читает все файлы каталога и объединяет их, поэтому на каждого клиента удобно заводить отдельный файл.
+
+Что проверяется для клиента (пример в `config/client-shop.yaml`):
+
+| Проверка | Интервал | Условие |
+| --- | --- | --- |
+| Сайт | 1 мин | ответ 200, быстрее 2 с, сертификат действует ещё 14 дней, страница отдала `</html>` |
+| Домен | 1 ч | регистрация домена действует ещё 30 дней (RDAP/WHOIS) |
+| SSH | 5 мин | порт 22 отвечает |
+
+Уведомление в Telegram уходит после трёх неудачных проверок подряд, а после восстановления приходит сообщение «всё снова работает».
+
+Запуск:
 
 ```bash
 cd compose/monitoring
-docker compose up -d --wait
+cp .env.example .env
+chmod 600 .env
+install -d -o 65534 -g 65534 data
+docker compose up -d --build --wait
 ```
 
-Веб-интерфейс слушает только `127.0.0.1:3001`. Доступ через SSH-туннель:
+В `.env` задаются токен Telegram-бота и ID чата. Gatus работает от `nobody` (UID 65534), поэтому каталогу `data` с историей проверок нужен этот владелец.
+
+Образ Gatus собран без оболочки и утилит. Для healthcheck в него добавлен статический busybox, иначе Docker не сможет проверить, жив ли контейнер.
+
+Веб-интерфейс слушает только `127.0.0.1:8080`. Доступ через SSH-туннель:
 
 ```bash
-ssh -L 3001:127.0.0.1:3001 ops@monitoring-host
+ssh -L 8080:127.0.0.1:8080 ops@monitoring-host
 ```
 
-Для каждого сайта клиента: HTTP-проверка главной страницы с ключевым словом, уведомление об истечении сертификата за 14 дней, уведомления в Telegram.
+Страницу статуса можно открыть клиентам, если поставить перед Gatus Caddy с отдельным доменом.
 
 ## Ограничения
 

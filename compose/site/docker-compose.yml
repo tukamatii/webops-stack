@@ -48,7 +48,7 @@ services:
   php:
     build:
       context: "./php"
-    image: "site-php:8.4.28-1"
+    image: "site-php:8.5.13-1"
     container_name: "${SITE_NAME}-php"
     hostname: "${SITE_NAME}-php"
     restart: "always"
@@ -63,16 +63,16 @@ services:
     security_opt:
       - "no-new-privileges:true"
     environment:
-      DB_HOST: "${SITE_NAME}-mariadb"
-      DB_NAME: "${MARIADB_DATABASE}"
-      DB_USER: "${MARIADB_USER}"
-      DB_PASSWORD: "${MARIADB_PASSWORD}"
+      DB_HOST: "${SITE_NAME}-mysql"
+      DB_NAME: "${MYSQL_DATABASE}"
+      DB_USER: "${MYSQL_USER}"
+      DB_PASSWORD: "${MYSQL_PASSWORD}"
     volumes:
       - "./site:/var/www/site"
     networks:
       - "site-network"
     depends_on:
-      mariadb:
+      mysql:
         condition: "service_healthy"
     healthcheck:
       test: ["CMD-SHELL", "SCRIPT_NAME=/ping SCRIPT_FILENAME=/ping REQUEST_METHOD=GET cgi-fcgi -bind -connect 127.0.0.1:9000 | grep -q pong"]
@@ -81,15 +81,15 @@ services:
       retries: 3
       start_period: "15s"
 
-  mariadb:
-    image: "mariadb:11.8.10-noble"
-    container_name: "${SITE_NAME}-mariadb"
-    hostname: "${SITE_NAME}-mariadb"
+  mysql:
+    image: "mysql:9.7.4-oraclelinux9"
+    container_name: "${SITE_NAME}-mysql"
+    hostname: "${SITE_NAME}-mysql"
     restart: "always"
     read_only: true
     tmpfs:
       - "/tmp:size=64m,mode=1777"
-      - "/run/mysqld:size=1m,uid=999,gid=999,mode=0755"
+      - "/var/run/mysqld:size=1m,uid=999,gid=999,mode=0755"
     cap_drop:
       - "ALL"
     cap_add:
@@ -100,16 +100,16 @@ services:
     security_opt:
       - "no-new-privileges:true"
     environment:
-      MARIADB_ROOT_PASSWORD: "${MARIADB_ROOT_PASSWORD}"
-      MARIADB_DATABASE: "${MARIADB_DATABASE}"
-      MARIADB_USER: "${MARIADB_USER}"
-      MARIADB_PASSWORD: "${MARIADB_PASSWORD}"
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD}"
+      MYSQL_DATABASE: "${MYSQL_DATABASE}"
+      MYSQL_USER: "${MYSQL_USER}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD}"
     volumes:
-      - "./data/mariadb:/var/lib/mysql"
+      - "./data/mysql:/var/lib/mysql"
     networks:
       - "site-network"
     healthcheck:
-      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$${MYSQL_ROOT_PASSWORD}\" mysqladmin ping -h 127.0.0.1 -uroot --silent"]
       interval: "30s"
       timeout: "5s"
       retries: 5

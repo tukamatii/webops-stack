@@ -1,0 +1,32 @@
+---
+endpoints:
+  - name: "Сайт"
+    group: "shop.example.ru"
+    url: "https://shop.example.ru/"
+    interval: "1m"
+    conditions:
+      - "[STATUS] == 200"
+      - "[RESPONSE_TIME] < 2000"
+      - "[CERTIFICATE_EXPIRATION] > 336h"
+      - "[BODY] == pat(*</html>*)"
+    alerts:
+      - type: "telegram"
+
+  - name: "Домен"
+    group: "shop.example.ru"
+    url: "https://shop.example.ru/"
+    interval: "1h"
+    conditions:
+      - "[DOMAIN_EXPIRATION] > 720h"
+    alerts:
+      - type: "telegram"
+        failure-threshold: 1
+
+  - name: "SSH"
+    group: "shop.example.ru"
+    url: "tcp://203.0.113.10:22"
+    interval: "5m"
+    conditions:
+      - "[CONNECTED] == true"
+    alerts:
+      - type: "telegram"

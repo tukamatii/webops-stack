@@ -3,7 +3,7 @@ set -euo pipefail
 
 DUMP_DIR="{{ restic_backup_dump_dir }}"
 HEALTHCHECK_URL="{{ restic_backup_healthcheck_url }}"
-MARIADB_CONTAINERS=({% for c in restic_backup_mariadb_containers %}"{{ c }}" {% endfor %})
+MYSQL_CONTAINERS=({% for c in restic_backup_mysql_containers %}"{{ c }}" {% endfor %})
 BACKUP_PATHS=({% for p in restic_backup_paths %}"{{ p }}" {% endfor %})
 
 if [[ -z "${RESTIC_REPOSITORY:-}" ]]; then
@@ -26,10 +26,10 @@ trap 'on_error $LINENO' ERR
 
 ping_healthcheck "/start"
 
-for container in "${MARIADB_CONTAINERS[@]}"; do
+for container in "${MYSQL_CONTAINERS[@]}"; do
   echo "dumping databases from ${container}"
   docker exec "$container" sh -c \
-    'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb-dump -uroot --all-databases --single-transaction --routines --events' \
+    'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot --all-databases --single-transaction --routines --events --triggers' \
     | gzip > "${DUMP_DIR}/${container}.sql.gz.tmp"
   mv "${DUMP_DIR}/${container}.sql.gz.tmp" "${DUMP_DIR}/${container}.sql.gz"
 done

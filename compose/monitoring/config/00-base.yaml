@@ -1,0 +1,20 @@
+---
+storage:
+  type: "sqlite"
+  path: "/data/data.db"
+  maximum-number-of-results: 1000
+  maximum-number-of-events: 100
+
+ui:
+  title: "Статус сайтов"
+  header: "Статус сайтов"
+
+alerting:
+  telegram:
+    token: "${TELEGRAM_BOT_TOKEN}"
+    id: "${TELEGRAM_CHAT_ID}"
+    default-alert:
+      enabled: true
+      failure-threshold: 3
+      success-threshold: 2
+      send-on-resolved: true
