@@ -6,8 +6,8 @@
       - "restic_backup_password | length > 0"
       - "restic_backup_s3_access_key | length > 0"
       - "restic_backup_s3_secret_key | length > 0"
-      - "(restic_backup_paths | length > 0) or (restic_backup_mysql_containers | length > 0)"
-    fail_msg: "Set repository, password, S3 keys and at least one path or MySQL container"
+      - "(restic_backup_paths | length > 0) or (restic_backup_mysql_containers | length > 0) or (restic_backup_mysql_remote | length > 0)"
+    fail_msg: "Set repository, password, S3 keys and at least one path or MySQL database"
   tags:
     - "restic_backup"
 
@@ -19,6 +19,19 @@
       - "\"'\" not in restic_backup_s3_access_key"
       - "\"'\" not in restic_backup_s3_secret_key"
     fail_msg: "Single quotes break /etc/restic/env, generate secrets without them"
+  no_log: true
+  tags:
+    - "restic_backup"
+
+- name: "Check remote MySQL passwords"
+  ansible.builtin.assert:
+    that:
+      - "'\"' not in item.password"
+      - "'\\\\' not in item.password"
+    fail_msg: "Double quotes and backslashes break the MySQL client config"
+  loop: "{{ restic_backup_mysql_remote }}"
+  loop_control:
+    label: "{{ item.name }}"
   no_log: true
   tags:
     - "restic_backup"

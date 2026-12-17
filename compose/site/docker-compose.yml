@@ -63,10 +63,10 @@ services:
     security_opt:
       - "no-new-privileges:true"
     environment:
-      DB_HOST: "${SITE_NAME}-mysql"
-      DB_NAME: "${MYSQL_DATABASE}"
-      DB_USER: "${MYSQL_USER}"
-      DB_PASSWORD: "${MYSQL_PASSWORD}"
+      DB_HOST: "${DB_HOST}"
+      DB_NAME: "${DB_NAME}"
+      DB_USER: "${DB_USER}"
+      DB_PASSWORD: "${DB_PASSWORD}"
     volumes:
       - "./site:/var/www/site"
     networks:
@@ -74,6 +74,7 @@ services:
     depends_on:
       mysql:
         condition: "service_healthy"
+        required: false
     healthcheck:
       test: ["CMD-SHELL", "SCRIPT_NAME=/ping SCRIPT_FILENAME=/ping REQUEST_METHOD=GET cgi-fcgi -bind -connect 127.0.0.1:9000 | grep -q pong"]
       interval: "30s"
@@ -83,6 +84,8 @@ services:
 
   mysql:
     image: "mysql:9.7.4-oraclelinux9"
+    profiles:
+      - "local-db"
     container_name: "${SITE_NAME}-mysql"
     hostname: "${SITE_NAME}-mysql"
     restart: "always"
@@ -101,9 +104,9 @@ services:
       - "no-new-privileges:true"
     environment:
       MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD}"
-      MYSQL_DATABASE: "${MYSQL_DATABASE}"
-      MYSQL_USER: "${MYSQL_USER}"
-      MYSQL_PASSWORD: "${MYSQL_PASSWORD}"
+      MYSQL_DATABASE: "${DB_NAME}"
+      MYSQL_USER: "${DB_USER}"
+      MYSQL_PASSWORD: "${DB_PASSWORD}"
     volumes:
       - "./data/mysql:/var/lib/mysql"
     networks:

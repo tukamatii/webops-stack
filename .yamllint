@@ -8,3 +8,6 @@ rules:
   comments-indentation: false
   braces:
     max-spaces-inside: 1
+ignore: |
+  ansible/inventory/group_vars/*/vault.yml
+  ansible/collections/

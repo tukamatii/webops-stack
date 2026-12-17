@@ -51,3 +51,25 @@
     owner: "root"
     group: "root"
     mode: "0750"
+
+- name: "Write client configs for remote MySQL databases"
+  ansible.builtin.template:
+    src: "mysql-client.cnf.j2"
+    dest: "/etc/restic/mysql-{{ item.name }}.cnf"
+    owner: "root"
+    group: "root"
+    mode: "0600"
+  loop: "{{ restic_backup_mysql_remote }}"
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: true
+
+- name: "Pull MySQL client image for remote dumps"
+  ansible.builtin.command:
+    cmd: "docker pull {{ restic_backup_mysql_client_image }}"
+  register: "restic_backup_pull_result"
+  changed_when: "'Downloaded newer image' in restic_backup_pull_result.stdout"
+  retries: 3
+  delay: 10
+  until: "restic_backup_pull_result is succeeded"
+  when: "restic_backup_mysql_remote | length > 0"

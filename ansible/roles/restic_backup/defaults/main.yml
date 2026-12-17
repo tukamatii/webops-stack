@@ -8,6 +8,8 @@ restic_backup_exclude:
   - "*/cache/*"
   - "*/node_modules/*"
 restic_backup_mysql_containers: []
+restic_backup_mysql_remote: []
+restic_backup_mysql_client_image: "mysql:8.4.13-oraclelinux9"
 restic_backup_dump_dir: "/var/backups/db"
 restic_backup_keep_daily: 7
 restic_backup_keep_weekly: 4

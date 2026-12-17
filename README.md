@@ -47,32 +47,54 @@
 
    Именно `-e`, а не `-u root`: `ansible_user` из инвентаря важнее ключа `-u`. Дальше запуск идёт без этого параметра, под `ops`. Если роль сообщает `Reboot required`, сервер нужно перезагрузить, чтобы применилось новое ядро.
 
-5. Развернуть сайт на сервере:
+5. Включить мультиплексирование SSH. ufw пропускает не больше 6 новых SSH-подключений за 30 секунд с одного адреса, а серия `ssh` и `rsync` подряд упирается в этот предел. Ansible держит одно соединение сам, для ручной работы нужна запись в `~/.ssh/config`:
+
+   ```
+   Host client-shop
+     HostName 203.0.113.10
+     User ops
+     ControlMaster auto
+     ControlPath ~/.ssh/cm/%C
+     ControlPersist 10m
+   ```
+
+   Каталог `~/.ssh/cm` нужно создать заранее с правами 700.
+
+6. Развернуть сайт на сервере:
 
    ```bash
-   ssh ops@203.0.113.10 'sudo mkdir -p /opt/site && sudo chown ops: /opt/site'
-   rsync -a --chmod=D750,F640 compose/site/ ops@203.0.113.10:/opt/site/
-   rsync -a --chown=33:33 --chmod=D755,F644 --rsync-path="sudo rsync" ./site-files/ ops@203.0.113.10:/opt/site/site/
-   ssh ops@203.0.113.10
+   ssh client-shop 'sudo install -d -o ops -g ops -m 755 /opt/site'
+   rsync -a --chmod=D755,F644 --exclude site/ compose/site/ client-shop:/opt/site/
+   rsync -a --chown=33:33 --chmod=D755,F644 --rsync-path="sudo rsync" ./site-files/ client-shop:/opt/site/site/
+   ssh client-shop
    cd /opt/site
    cp .env.example .env
    chmod 600 .env
    ```
 
-   В `.env` задать имя сайта, домен, почту для Let's Encrypt и пароли БД, затем:
+   Права важны. Контейнеры работают без capabilities, поэтому root внутри Caddy не может обойти права доступа: Caddyfile и файлы сайта должны быть доступны на чтение всем (644). Файлы сайта принадлежат `www-data` (UID 33), от которого работает PHP. На сервере umask 027, поэтому файлы, созданные администратором вручную, контейнеры не прочитают.
+
+   В `.env` задать имя сайта, домен, почту для Let's Encrypt и подключение к БД. Варианты БД:
+
+   | Вариант | `COMPOSE_PROFILES` | `DB_HOST` |
+   | --- | --- | --- |
+   | MySQL в контейнере рядом с сайтом | `local-db` | `${SITE_NAME}-mysql`, например `shop-mysql` |
+   | Облачная БД провайдера | пусто | приватный IP базы, например `192.168.10.20` |
+
+   С облачной БД контейнер MySQL не запускается, а `MYSQL_ROOT_PASSWORD` не используется. Облачную базу стоит подключать только через приватную сеть, без публичного IP.
+
+   Для WordPress корень сайта совпадает с каталогом, поэтому нужно `SITE_WEBROOT="/var/www/site"`. Затем:
 
    ```bash
    docker compose up -d --build --wait
    ```
 
-   Файлы сайта лежат в `/opt/site/site` и принадлежат `www-data` (UID 33), от которого работает PHP. На сервере umask 027, поэтому файлы, созданные администратором вручную, PHP не прочитает: их нужно копировать с `--chown=33:33`, как выше. Для WordPress корень сайта совпадает с каталогом, поэтому в `.env` нужно `SITE_WEBROOT="/var/www/site"`.
-
-6. Имя контейнера БД в `restic_backup_mysql_containers` совпадает с `${SITE_NAME}-mysql` из `.env`.
+7. Бэкап БД: для MySQL в контейнере его имя (`${SITE_NAME}-mysql`) указывается в `restic_backup_mysql_containers`, для облачной БД адрес и учётка задаются в `restic_backup_mysql_remote`.
 
 ## Сайт: что настроено
 
 - HTTPS-сертификат Caddy получает и продлевает сам.
-- Включены сжатие zstd/gzip и заголовки HSTS, `X-Content-Type-Options`, `Referrer-Policy`. Заголовки `Server`, `X-Powered-By` и `Via` убраны.
+- Включены сжатие zstd/gzip и заголовки HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`. Заголовки `Server`, `X-Powered-By` и `Via` убраны.
 - `.git`, `.env`, `.htaccess`, `composer.json` отдают 404.
 - PHP 8.5: OPcache (в 8.5 встроен в ядро), загрузка файлов до 64 МБ, расширения `bcmath exif gd intl mysqli pdo_mysql zip`.
 - У каждого контейнера есть healthcheck. Caddy стартует после PHP, PHP после MySQL.
@@ -84,7 +106,7 @@
 
 Таймер `restic-backup.timer` запускается каждую ночь в 03:30 со случайной задержкой до 30 минут. Скрипт:
 
-1. снимает дамп всех баз из каждого контейнера MySQL в `/var/backups/db`;
+1. снимает дамп всех баз из каждого контейнера MySQL и дамп облачных баз по приватной сети в `/var/backups/db`;
 2. создаёт репозиторий при первом запуске;
 3. делает снапшот файлов сайта и дампов;
 4. оставляет 7 дневных, 4 недельных и 6 месячных снапшотов;

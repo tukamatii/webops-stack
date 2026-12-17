@@ -34,6 +34,18 @@ for container in "${MYSQL_CONTAINERS[@]}"; do
   mv "${DUMP_DIR}/${container}.sql.gz.tmp" "${DUMP_DIR}/${container}.sql.gz"
 done
 
+{% for db in restic_backup_mysql_remote %}
+echo "dumping remote database {{ db.name }}"
+docker run --rm --network host \
+  -v "/etc/restic/mysql-{{ db.name }}.cnf:/etc/mysql-client.cnf:ro" \
+  "{{ restic_backup_mysql_client_image }}" \
+  mysqldump --defaults-extra-file=/etc/mysql-client.cnf --single-transaction --no-tablespaces \
+    --routines --events --triggers --set-gtid-purged=OFF \
+    --databases{% for name in db.databases %} "{{ name }}"{% endfor %} \
+  | gzip > "${DUMP_DIR}/{{ db.name }}.sql.gz.tmp"
+mv "${DUMP_DIR}/{{ db.name }}.sql.gz.tmp" "${DUMP_DIR}/{{ db.name }}.sql.gz"
+{% endfor %}
+
 if ! restic cat config > /dev/null 2>&1; then
   echo "initializing repository"
   restic init

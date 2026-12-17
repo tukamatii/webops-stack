@@ -5,6 +5,7 @@
 ## Возможности
 
 - Дамп всех баз из контейнеров MySQL (`mysqldump --single-transaction`) перед снапшотом.
+- Дамп облачных баз MySQL по приватной сети. Клиент `mysqldump` запускается из официального образа MySQL нужной версии, на сервер ничего ставить не надо. Учётка базы лежит в `/etc/restic/mysql-<имя>.cnf` с правами 0600 и не попадает в список процессов.
 - Снапшот файлов сайта и дампов, исключения по шаблонам.
 - Автоматическая инициализация репозитория при первом запуске.
 - Ротация снапшотов (дневные, недельные, месячные) и `restic check` по части данных.
@@ -35,6 +36,8 @@
 | `restic_backup_paths` | Каталоги и файлы для бэкапа | `[]` |
 | `restic_backup_exclude` | Шаблоны исключений | `*/cache/* */node_modules/*` |
 | `restic_backup_mysql_containers` | Контейнеры MySQL для дампа | `[]` |
+| `restic_backup_mysql_remote` | Облачные базы: список словарей `name`, `host`, `port`, `user`, `password`, `databases` | `[]` |
+| `restic_backup_mysql_client_image` | Образ с `mysqldump` для облачных баз, версия как у сервера | `mysql:8.4.13-oraclelinux9` |
 | `restic_backup_dump_dir` | Каталог дампов | `/var/backups/db` |
 | `restic_backup_keep_daily` | Сколько дневных снапшотов хранить | `7` |
 | `restic_backup_keep_weekly` | Сколько недельных | `4` |
@@ -68,6 +71,13 @@
         restic_backup_paths:
           - "/opt/site/site"
           - "/opt/site/.env"
-        restic_backup_mysql_containers:
-          - "shop-mysql"
+        restic_backup_mysql_remote:
+          - name: "shop-db"
+            host: "192.168.10.20"
+            user: "shop"
+            password: "{{ vault_shop_db_password }}"
+            databases:
+              - "shop"
 ```
+
+Пользователю облачной базы хватает прав на чтение своей базы: дамп идёт с `--single-transaction --no-tablespaces`, без глобальных привилегий.
