@@ -1,0 +1,52 @@
+---
+- name: "Apply kernel and network sysctl hardening"
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_file: "/etc/sysctl.d/90-hardening.conf"
+    sysctl_set: true
+    state: "present"
+  loop: "{{ server_base_sysctl | dict2items }}"
+
+- name: "Blacklist unused filesystems, protocols and devices"
+  ansible.builtin.template:
+    src: "modprobe_blacklist.conf.j2"
+    dest: "/etc/modprobe.d/90-hardening.conf"
+    owner: "root"
+    group: "root"
+    mode: "0644"
+
+- name: "Disable core dumps in limits"
+  ansible.builtin.copy:
+    dest: "/etc/security/limits.d/90-no-core.conf"
+    content: "* hard core 0\n"
+    owner: "root"
+    group: "root"
+    mode: "0644"
+
+- name: "Create systemd coredump drop-in directory"
+  ansible.builtin.file:
+    path: "/etc/systemd/coredump.conf.d"
+    state: "directory"
+    owner: "root"
+    group: "root"
+    mode: "0755"
+
+- name: "Disable core dumps in systemd"
+  ansible.builtin.copy:
+    dest: "/etc/systemd/coredump.conf.d/90-hardening.conf"
+    content: |
+      [Coredump]
+      Storage=none
+      ProcessSizeMax=0
+    owner: "root"
+    group: "root"
+    mode: "0644"
+
+- name: "Mount /dev/shm with nodev, nosuid and noexec"
+  ansible.posix.mount:
+    path: "/dev/shm"
+    src: "tmpfs"
+    fstype: "tmpfs"
+    opts: "defaults,nodev,nosuid,noexec"
+    state: "mounted"

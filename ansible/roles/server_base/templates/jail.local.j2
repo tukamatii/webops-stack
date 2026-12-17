@@ -1,7 +1,18 @@
 [DEFAULT]
 bantime = {{ server_base_fail2ban_bantime }}
+bantime.increment = true
 maxretry = {{ server_base_fail2ban_maxretry }}
 backend = systemd
+banaction = ufw
 
 [sshd]
 enabled = true
+mode = aggressive
+
+[recidive]
+enabled = true
+backend = auto
+logpath = /var/log/fail2ban.log
+bantime = {{ server_base_fail2ban_recidive_bantime }}
+findtime = 1d
+maxretry = 3

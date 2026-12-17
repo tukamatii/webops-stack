@@ -9,12 +9,55 @@
     validate: "/usr/sbin/sshd -t -f %s"
   notify: "Reload ssh"
 
+- name: "Read OpenSSH version"
+  ansible.builtin.command:
+    cmd: "ssh -V"
+  register: "server_base_ssh_version_result"
+  changed_when: false
+
+- name: "Remember OpenSSH version for algorithm selection"
+  ansible.builtin.set_fact:
+    server_base_openssh_version: "{{ (server_base_ssh_version_result.stderr | regex_search('OpenSSH_([0-9]+\\.[0-9]+)', '\\1')) | first }}"
+
 - name: "Install sshd hardening config"
   ansible.builtin.template:
     src: "sshd_hardening.conf.j2"
     dest: "/etc/ssh/sshd_config.d/10-hardening.conf"
     owner: "root"
     group: "root"
-    mode: "0644"
+    mode: "0600"
     validate: "/usr/sbin/sshd -t -f %s"
   notify: "Reload ssh"
+
+- name: "Remove ECDSA and DSA host keys"
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: "absent"
+  loop:
+    - "/etc/ssh/ssh_host_ecdsa_key"
+    - "/etc/ssh/ssh_host_ecdsa_key.pub"
+    - "/etc/ssh/ssh_host_dsa_key"
+    - "/etc/ssh/ssh_host_dsa_key.pub"
+  notify: "Reload ssh"
+
+- name: "Read Diffie-Hellman moduli"
+  ansible.builtin.command:
+    cmd: "awk '$5 < {{ server_base_ssh_min_moduli_bits }} && $1 !~ /^#/' /etc/ssh/moduli"
+  register: "server_base_weak_moduli"
+  changed_when: false
+
+- name: "Remove weak Diffie-Hellman moduli"
+  ansible.builtin.shell:
+    cmd: >-
+      awk '$1 ~ /^#/ || $5 >= {{ server_base_ssh_min_moduli_bits }}' /etc/ssh/moduli > /etc/ssh/moduli.new &&
+      mv /etc/ssh/moduli.new /etc/ssh/moduli
+  when: "server_base_weak_moduli.stdout | length > 0"
+  changed_when: true
+  notify: "Reload ssh"
+
+- name: "Protect sshd config"
+  ansible.builtin.file:
+    path: "/etc/ssh/sshd_config"
+    owner: "root"
+    group: "root"
+    mode: "0600"

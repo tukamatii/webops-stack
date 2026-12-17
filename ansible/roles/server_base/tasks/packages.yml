@@ -1,7 +1,7 @@
 ---
-- name: "Install base packages"
+- name: "Install base and security packages"
   ansible.builtin.package:
-    name: "{{ server_base_packages }}"
+    name: "{{ server_base_packages + ['apparmor', 'apparmor-utils', 'chrony', 'needrestart', 'lynis'] }}"
     state: "present"
     update_cache: true
   register: "server_base_packages_result"
@@ -9,6 +9,29 @@
   delay: 10
   until: "server_base_packages_result is succeeded"
 
+- name: "Remove unneeded network services and clients"
+  ansible.builtin.package:
+    name: "{{ server_base_removed_packages }}"
+    state: "absent"
+
 - name: "Set timezone"
   community.general.timezone:
     name: "{{ server_base_timezone }}"
+
+- name: "Enable AppArmor and chrony"
+  ansible.builtin.service:
+    name: "{{ item }}"
+    enabled: true
+    state: "started"
+  loop:
+    - "apparmor"
+    - "chrony"
+
+- name: "Restart services automatically after library updates"
+  ansible.builtin.copy:
+    dest: "/etc/needrestart/conf.d/50-auto.conf"
+    content: |
+      $nrconf{restart} = 'a';
+    owner: "root"
+    group: "root"
+    mode: "0644"

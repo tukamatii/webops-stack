@@ -8,9 +8,21 @@ services:
     hostname: "${SITE_NAME}-caddy"
     restart: "always"
     ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
+      - "0.0.0.0:80:80"
+      - "0.0.0.0:443:443"
+      - "0.0.0.0:443:443/udp"
+      - "[::]:80:80"
+      - "[::]:443:443"
+      - "[::]:443:443/udp"
+    read_only: true
+    tmpfs:
+      - "/tmp:size=16m,mode=1777"
+    cap_drop:
+      - "ALL"
+    cap_add:
+      - "NET_BIND_SERVICE"
+    security_opt:
+      - "no-new-privileges:true"
     environment:
       SITE_NAME: "${SITE_NAME}"
       SITE_DOMAIN: "${SITE_DOMAIN}"
@@ -40,6 +52,16 @@ services:
     container_name: "${SITE_NAME}-php"
     hostname: "${SITE_NAME}-php"
     restart: "always"
+    read_only: true
+    tmpfs:
+      - "/tmp:size=64m,mode=1777"
+    cap_drop:
+      - "ALL"
+    cap_add:
+      - "SETUID"
+      - "SETGID"
+    security_opt:
+      - "no-new-privileges:true"
     environment:
       DB_HOST: "${SITE_NAME}-mariadb"
       DB_NAME: "${MARIADB_DATABASE}"
@@ -64,6 +86,19 @@ services:
     container_name: "${SITE_NAME}-mariadb"
     hostname: "${SITE_NAME}-mariadb"
     restart: "always"
+    read_only: true
+    tmpfs:
+      - "/tmp:size=64m,mode=1777"
+      - "/run/mysqld:size=1m,uid=999,gid=999,mode=0755"
+    cap_drop:
+      - "ALL"
+    cap_add:
+      - "SETUID"
+      - "SETGID"
+      - "CHOWN"
+      - "DAC_OVERRIDE"
+    security_opt:
+      - "no-new-privileges:true"
     environment:
       MARIADB_ROOT_PASSWORD: "${MARIADB_ROOT_PASSWORD}"
       MARIADB_DATABASE: "${MARIADB_DATABASE}"

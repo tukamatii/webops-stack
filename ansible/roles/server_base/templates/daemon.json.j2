@@ -1,8 +1,12 @@
 {
+  "ip": "{{ server_base_docker_default_bind_ip }}",
+  "icc": false,
+  "no-new-privileges": true,
+  "userland-proxy": false,
+  "live-restore": true,
   "log-driver": "json-file",
   "log-opts": {
     "max-size": "{{ server_base_docker_log_max_size }}",
     "max-file": "{{ server_base_docker_log_max_file }}"
-  },
-  "live-restore": true
+  }
 }

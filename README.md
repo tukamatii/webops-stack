@@ -8,7 +8,7 @@
 
 | Каталог | Что внутри |
 | --- | --- |
-| `ansible/roles/server_base` | Базовая настройка сервера: пользователь с SSH-ключом, запрет входа по паролю и под root, ufw, fail2ban, автоматические обновления безопасности, Docker с ротацией логов |
+| `ansible/roles/server_base` | Усиленная защита сервера по мотивам CIS Benchmark: вход только по ключу, современная криптография SSH, ufw и fail2ban, sysctl и модули ядра, auditd, автоматические обновления, Docker с безопасными настройками по умолчанию. Подробности в [README роли](ansible/roles/server_base/README.md) |
 | `ansible/roles/restic_backup` | Ежедневный бэкап через restic в S3: дамп MariaDB из контейнера, файлы сайта, ротация снапшотов, выборочная проверка данных, пинг в healthchecks |
 | `compose/site` | Сайт: Caddy (автоматический HTTPS), PHP-FPM 8.4 с типовыми расширениями, MariaDB 11.8 LTS |
 | `compose/monitoring` | Uptime Kuma: проверки доступности, срок SSL-сертификатов, уведомления в Telegram |
@@ -51,7 +51,8 @@
 
    ```bash
    ssh ops@203.0.113.10 'sudo mkdir -p /opt/site && sudo chown ops: /opt/site'
-   rsync -a compose/site/ ops@203.0.113.10:/opt/site/
+   rsync -a --chmod=D750,F640 compose/site/ ops@203.0.113.10:/opt/site/
+   rsync -a --chown=33:33 --chmod=D755,F644 --rsync-path="sudo rsync" ./site-files/ ops@203.0.113.10:/opt/site/site/
    ssh ops@203.0.113.10
    cd /opt/site
    cp .env.example .env
@@ -64,7 +65,7 @@
    docker compose up -d --build --wait
    ```
 
-   Файлы сайта лежат в `/opt/site/site`. Для WordPress корень сайта совпадает с каталогом, поэтому в `.env` нужно `SITE_WEBROOT="/var/www/site"`. PHP работает от `www-data` (UID 33), каталогам загрузок нужен этот владелец.
+   Файлы сайта лежат в `/opt/site/site` и принадлежат `www-data` (UID 33), от которого работает PHP. На сервере umask 027, поэтому файлы, созданные администратором вручную, PHP не прочитает: их нужно копировать с `--chown=33:33`, как выше. Для WordPress корень сайта совпадает с каталогом, поэтому в `.env` нужно `SITE_WEBROOT="/var/www/site"`.
 
 6. Имя контейнера БД в `restic_backup_mariadb_containers` совпадает с `${SITE_NAME}-mariadb` из `.env`.
 
@@ -75,6 +76,8 @@
 - `.git`, `.env`, `.htaccess`, `composer.json` отдают 404.
 - PHP: OPcache, загрузка файлов до 64 МБ, расширения `bcmath exif gd intl mysqli opcache pdo_mysql zip`.
 - У каждого контейнера есть healthcheck. Caddy стартует после PHP, PHP после MariaDB.
+- Контейнеры запущены с корневой ФС только на чтение, без всех capabilities, кроме нужных (Caddy: порты ниже 1024; PHP и MariaDB: смена пользователя), и с `no-new-privileges`. PHP-воркеры работают от `www-data`, MariaDB от `mysql`. Каталоги для записи: файлы сайта, данные БД и `/tmp` в памяти.
+- Порты 80 и 443 опубликованы явно на `0.0.0.0` и `[::]`. Остальные порты на сервере по умолчанию публикуются только на localhost.
 - Тестовая страница `site/public/index.php` показывает, что PHP и БД отвечают. Её нужно заменить файлами сайта.
 
 ## Бэкапы
@@ -125,7 +128,7 @@ ssh -L 3001:127.0.0.1:3001 ops@monitoring-host
 ## Ограничения
 
 - Один сайт на сервер: Caddy занимает порты 80 и 443. Для нескольких сайтов на одном сервере Caddy выносится в отдельный стек с общей сетью.
-- Docker публикует порты в обход ufw. Здесь наружу открыты только 80 и 443, остальные порты слушают localhost. При добавлении сервисов это надо учитывать.
+- Docker публикует порты в обход ufw. Поэтому `server_base` ставит Docker адрес публикации по умолчанию `127.0.0.1`: наружу попадает только порт, явно опубликованный на `0.0.0.0` или `[::]`.
 - Роль `server_base` настраивает только Debian и Ubuntu.
 
 ## Проверки

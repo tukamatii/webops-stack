@@ -1,0 +1,50 @@
+---
+- name: "Install auditd"
+  ansible.builtin.package:
+    name:
+      - "auditd"
+      - "audispd-plugins"
+    state: "present"
+  register: "server_base_audit_packages_result"
+  retries: 3
+  delay: 10
+  until: "server_base_audit_packages_result is succeeded"
+  when: "server_base_auditd_enabled | bool"
+
+- name: "Install audit rules"
+  ansible.builtin.template:
+    src: "audit.rules.j2"
+    dest: "/etc/audit/rules.d/90-hardening.rules"
+    owner: "root"
+    group: "root"
+    mode: "0640"
+  when: "server_base_auditd_enabled | bool"
+  notify: "Load audit rules"
+
+- name: "Enable auditd"
+  ansible.builtin.service:
+    name: "auditd"
+    enabled: true
+    state: "started"
+  when: "server_base_auditd_enabled | bool"
+
+- name: "Create journald drop-in directory"
+  ansible.builtin.file:
+    path: "/etc/systemd/journald.conf.d"
+    state: "directory"
+    owner: "root"
+    group: "root"
+    mode: "0755"
+
+- name: "Keep journal on disk with size limit"
+  ansible.builtin.copy:
+    dest: "/etc/systemd/journald.conf.d/90-hardening.conf"
+    content: |
+      [Journal]
+      Storage=persistent
+      Compress=yes
+      SystemMaxUse={{ server_base_journald_max_use }}
+    owner: "root"
+    group: "root"
+    mode: "0644"
+  notify: "Restart journald"

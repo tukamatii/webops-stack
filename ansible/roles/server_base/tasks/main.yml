@@ -15,14 +15,14 @@
   tags:
     - "server_base"
 
-- name: "Base packages and timezone"
+- name: "Packages and timezone"
   ansible.builtin.import_tasks:
     file: "packages.yml"
   tags:
     - "server_base"
     - "server_base_packages"
 
-- name: "Admin user"
+- name: "Admin user and accounts"
   ansible.builtin.import_tasks:
     file: "users.yml"
   tags:
@@ -36,12 +36,26 @@
     - "server_base"
     - "server_base_ssh"
 
+- name: "Kernel hardening"
+  ansible.builtin.import_tasks:
+    file: "kernel.yml"
+  tags:
+    - "server_base"
+    - "server_base_kernel"
+
 - name: "Firewall and fail2ban"
   ansible.builtin.import_tasks:
     file: "firewall.yml"
   tags:
     - "server_base"
     - "server_base_firewall"
+
+- name: "Audit and logging"
+  ansible.builtin.import_tasks:
+    file: "audit.yml"
+  tags:
+    - "server_base"
+    - "server_base_audit"
 
 - name: "Automatic security updates"
   ansible.builtin.import_tasks:

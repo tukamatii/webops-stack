@@ -14,6 +14,18 @@
     content: |
       APT::Periodic::Update-Package-Lists "1";
       APT::Periodic::Unattended-Upgrade "1";
+      APT::Periodic::AutocleanInterval "7";
+    owner: "root"
+    group: "root"
+    mode: "0644"
+
+- name: "Configure reboot after kernel updates"
+  ansible.builtin.copy:
+    dest: "/etc/apt/apt.conf.d/52unattended-upgrades-local"
+    content: |
+      Unattended-Upgrade::Automatic-Reboot "{{ server_base_unattended_reboot | bool | lower }}";
+      Unattended-Upgrade::Automatic-Reboot-Time "{{ server_base_unattended_reboot_time }}";
+      Unattended-Upgrade::Remove-Unused-Dependencies "true";
     owner: "root"
     group: "root"
     mode: "0644"

@@ -25,3 +25,52 @@
     group: "root"
     mode: "0440"
     validate: "/usr/sbin/visudo -cf %s"
+
+- name: "Log sudo sessions and force a pty"
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/10-hardening"
+    content: |
+      Defaults use_pty
+      Defaults logfile="/var/log/sudo.log"
+      Defaults timestamp_timeout=5
+    owner: "root"
+    group: "root"
+    mode: "0440"
+    validate: "/usr/sbin/visudo -cf %s"
+
+- name: "Lock root password"
+  ansible.builtin.user:
+    name: "root"
+    password_lock: true
+  when: "server_base_lock_root_password | bool"
+
+- name: "Set restrictive default umask"
+  ansible.builtin.lineinfile:
+    path: "/etc/login.defs"
+    regexp: "^UMASK\\s"
+    line: "UMASK 027"
+    state: "present"
+
+- name: "Allow cron and at only for root"
+  ansible.builtin.copy:
+    dest: "/etc/{{ item }}.allow"
+    content: "root\n"
+    owner: "root"
+    group: "root"
+    mode: "0600"
+  loop:
+    - "cron"
+    - "at"
+
+- name: "Restrict cron directories"
+  ansible.builtin.file:
+    path: "{{ item }}"
+    owner: "root"
+    group: "root"
+    mode: "0700"
+  loop:
+    - "/etc/cron.d"
+    - "/etc/cron.daily"
+    - "/etc/cron.hourly"
+    - "/etc/cron.weekly"
+    - "/etc/cron.monthly"

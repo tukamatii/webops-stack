@@ -11,6 +11,21 @@
   delay: 10
   until: "server_base_firewall_packages_result is succeeded"
 
+- name: "Rate-limit SSH from anywhere"
+  community.general.ufw:
+    rule: "limit"
+    port: "22"
+    proto: "tcp"
+  when: "server_base_firewall_ssh_sources | length == 0"
+
+- name: "Allow SSH only from trusted addresses"
+  community.general.ufw:
+    rule: "allow"
+    port: "22"
+    proto: "tcp"
+    from_ip: "{{ item }}"
+  loop: "{{ server_base_firewall_ssh_sources }}"
+
 - name: "Allow TCP ports"
   community.general.ufw:
     rule: "allow"
@@ -25,13 +40,17 @@
     proto: "udp"
   loop: "{{ server_base_firewall_allowed_udp }}"
 
+- name: "Log dropped packets"
+  community.general.ufw:
+    logging: "low"
+
 - name: "Deny other incoming traffic and enable ufw"
   community.general.ufw:
     state: "enabled"
     policy: "deny"
     direction: "incoming"
 
-- name: "Configure fail2ban for sshd"
+- name: "Configure fail2ban jails"
   ansible.builtin.template:
     src: "jail.local.j2"
     dest: "/etc/fail2ban/jail.local"

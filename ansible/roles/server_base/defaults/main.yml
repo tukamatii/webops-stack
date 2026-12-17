@@ -2,6 +2,7 @@
 server_base_timezone: "Europe/Moscow"
 server_base_admin_user: "ops"
 server_base_admin_ssh_keys: []
+server_base_lock_root_password: true
 server_base_packages:
   - "ca-certificates"
   - "curl"
@@ -10,14 +11,87 @@ server_base_packages:
   - "jq"
   - "rsync"
   - "vim"
+server_base_removed_packages:
+  - "telnet"
+  - "rsh-client"
+  - "talk"
+  - "avahi-daemon"
+  - "cups"
+  - "rpcbind"
+  - "nfs-common"
+  - "xinetd"
+
+server_base_ssh_allow_tcp_forwarding: "local"
+server_base_ssh_client_alive_interval: 300
+server_base_ssh_client_alive_count_max: 2
+server_base_ssh_min_moduli_bits: 3071
+
 server_base_firewall_allowed_tcp:
-  - "22"
   - "80"
   - "443"
 server_base_firewall_allowed_udp:
   - "443"
+server_base_firewall_ssh_sources: []
 server_base_fail2ban_bantime: "1h"
 server_base_fail2ban_maxretry: 5
+server_base_fail2ban_recidive_bantime: "1w"
+
+server_base_unattended_reboot: false
+server_base_unattended_reboot_time: "04:00"
+
+server_base_sysctl:
+  kernel.kptr_restrict: "2"
+  kernel.dmesg_restrict: "1"
+  kernel.yama.ptrace_scope: "1"
+  kernel.kexec_load_disabled: "1"
+  kernel.sysrq: "0"
+  kernel.unprivileged_bpf_disabled: "1"
+  kernel.randomize_va_space: "2"
+  kernel.perf_event_paranoid: "3"
+  net.core.bpf_jit_harden: "2"
+  fs.suid_dumpable: "0"
+  fs.protected_hardlinks: "1"
+  fs.protected_symlinks: "1"
+  fs.protected_fifos: "2"
+  fs.protected_regular: "2"
+  net.ipv4.tcp_syncookies: "1"
+  net.ipv4.conf.all.rp_filter: "1"
+  net.ipv4.conf.default.rp_filter: "1"
+  net.ipv4.conf.all.accept_redirects: "0"
+  net.ipv4.conf.default.accept_redirects: "0"
+  net.ipv4.conf.all.secure_redirects: "0"
+  net.ipv4.conf.default.secure_redirects: "0"
+  net.ipv4.conf.all.send_redirects: "0"
+  net.ipv4.conf.default.send_redirects: "0"
+  net.ipv4.conf.all.accept_source_route: "0"
+  net.ipv4.conf.default.accept_source_route: "0"
+  net.ipv4.conf.all.log_martians: "1"
+  net.ipv4.conf.default.log_martians: "1"
+  net.ipv4.icmp_echo_ignore_broadcasts: "1"
+  net.ipv4.icmp_ignore_bogus_error_responses: "1"
+  net.ipv6.conf.all.accept_redirects: "0"
+  net.ipv6.conf.default.accept_redirects: "0"
+  net.ipv6.conf.all.accept_source_route: "0"
+  net.ipv6.conf.default.accept_source_route: "0"
+server_base_blacklisted_modules:
+  - "cramfs"
+  - "freevxfs"
+  - "jffs2"
+  - "hfs"
+  - "hfsplus"
+  - "udf"
+  - "dccp"
+  - "sctp"
+  - "rds"
+  - "tipc"
+  - "usb-storage"
+  - "firewire-core"
+  - "bluetooth"
+
+server_base_auditd_enabled: true
+server_base_journald_max_use: "1G"
+
 server_base_docker_enabled: true
+server_base_docker_default_bind_ip: "127.0.0.1"
 server_base_docker_log_max_size: "20m"
 server_base_docker_log_max_file: 3

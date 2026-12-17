@@ -9,6 +9,16 @@
     name: "fail2ban"
     state: "restarted"
 
+- name: "Load audit rules"
+  ansible.builtin.command:
+    cmd: "augenrules --load"
+  changed_when: true
+
+- name: "Restart journald"
+  ansible.builtin.service:
+    name: "systemd-journald"
+    state: "restarted"
+
 - name: "Restart docker"
   ansible.builtin.service:
     name: "docker"

@@ -1,0 +1,4 @@
+{% for module in server_base_blacklisted_modules %}
+install {{ module }} /bin/false
+blacklist {{ module }}
+{% endfor %}
