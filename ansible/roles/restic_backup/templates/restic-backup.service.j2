@@ -6,6 +6,9 @@ After=network-online.target docker.service
 [Service]
 Type=oneshot
 EnvironmentFile=/etc/restic/env
+Environment=RESTIC_CACHE_DIR=/var/cache/restic
+CacheDirectory=restic
+CacheDirectoryMode=0700
 ExecStart=/usr/local/bin/restic-backup
 TimeoutStartSec={{ restic_backup_timeout }}
 Nice=10

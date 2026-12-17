@@ -13,6 +13,8 @@ all:
           restic_backup_mysql_containers:
             - "shop-mysql"
           restic_backup_healthcheck_url: "https://hc-ping.com/00000000-0000-0000-0000-000000000000"
+          restic_backup_gatus_url: "http://127.0.0.1:8080/api/v1/endpoints/backups_shop/external"
+          restic_backup_gatus_token: "{{ vault_gatus_backup_token }}"
       vars:
         server_base_admin_ssh_keys:
           - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleKeyReplaceMe ops@laptop"

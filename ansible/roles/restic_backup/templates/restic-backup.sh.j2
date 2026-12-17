@@ -3,6 +3,7 @@ set -euo pipefail
 
 DUMP_DIR="{{ restic_backup_dump_dir }}"
 HEALTHCHECK_URL="{{ restic_backup_healthcheck_url }}"
+GATUS_URL="{{ restic_backup_gatus_url }}"
 MYSQL_CONTAINERS=({% for c in restic_backup_mysql_containers %}"{{ c }}" {% endfor %})
 BACKUP_PATHS=({% for p in restic_backup_paths %}"{{ p }}" {% endfor %})
 
@@ -18,9 +19,16 @@ ping_healthcheck() {
   curl -fsS -m 10 --retry 3 -o /dev/null "${HEALTHCHECK_URL}$1" || true
 }
 
+push_gatus() {
+  [[ -n "$GATUS_URL" && -n "${GATUS_TOKEN:-}" ]] || return 0
+  curl -fsS -m 10 --retry 3 -o /dev/null -X POST \
+    -H "Authorization: Bearer ${GATUS_TOKEN}" "${GATUS_URL}?$1" || true
+}
+
 on_error() {
   echo "backup failed at line $1" >&2
   ping_healthcheck "/fail"
+  push_gatus "success=false&error=backup+failed+at+line+$1"
 }
 trap 'on_error $LINENO' ERR
 
@@ -64,4 +72,5 @@ restic forget --prune --tag auto \
 restic check --read-data-subset "{{ restic_backup_check_subset }}"
 
 ping_healthcheck ""
+push_gatus "success=true"
 echo "backup finished"

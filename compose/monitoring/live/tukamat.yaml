@@ -1,0 +1,58 @@
+---
+endpoints:
+  - name: "Сайт и база"
+    group: "plazma.tukamat.ru"
+    url: "https://plazma.tukamat.ru/healthz"
+    interval: "1m"
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY] == ok"
+      - "[RESPONSE_TIME] < 2000"
+      - "[CERTIFICATE_EXPIRATION] > 336h"
+    alerts:
+      - type: "telegram"
+
+  - name: "Бэкап и проверка восстановления"
+    group: "plazma.tukamat.ru"
+    url: "https://plazma.tukamat.ru/healthz/backup"
+    interval: "10m"
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY] == ok"
+    alerts:
+      - type: "telegram"
+
+  - name: "Демо-магазин"
+    group: "webops-test.tukamat.ru"
+    url: "https://webops-test.tukamat.ru/"
+    interval: "1m"
+    conditions:
+      - "[STATUS] == 200"
+      - "[RESPONSE_TIME] < 3000"
+      - "[CERTIFICATE_EXPIRATION] > 336h"
+      - "[BODY] == pat(*</html>*)"
+    alerts:
+      - type: "telegram"
+
+  - name: "Визитка"
+    group: "devops.tukamat.ru"
+    url: "https://devops.tukamat.ru/"
+    interval: "1m"
+    conditions:
+      - "[STATUS] == 200"
+      - "[RESPONSE_TIME] < 2000"
+      - "[CERTIFICATE_EXPIRATION] > 336h"
+      - "[BODY] == pat(*</html>*)"
+    alerts:
+      - type: "telegram"
+
+external-endpoints:
+  - name: "webops-test"
+    group: "backups"
+    token: "${GATUS_BACKUP_TOKEN}"
+    heartbeat:
+      interval: "26h"
+    alerts:
+      - type: "telegram"
+        failure-threshold: 1
+        success-threshold: 1
