@@ -29,7 +29,7 @@ ping_healthcheck "/start"
 for container in "${MYSQL_CONTAINERS[@]}"; do
   echo "dumping databases from ${container}"
   docker exec "$container" sh -c \
-    'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot --all-databases --single-transaction --routines --events --triggers' \
+    'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot --all-databases --single-transaction --routines --events --triggers --skip-add-locks' \
     | gzip > "${DUMP_DIR}/${container}.sql.gz.tmp"
   mv "${DUMP_DIR}/${container}.sql.gz.tmp" "${DUMP_DIR}/${container}.sql.gz"
 done
@@ -43,7 +43,7 @@ docker run --rm --network host \
 {% endif %}
   "{{ restic_backup_mysql_client_image }}" \
   mysqldump --defaults-extra-file=/etc/mysql-client.cnf --single-transaction --no-tablespaces \
-    --routines --events --triggers --set-gtid-purged=OFF \
+    --routines --events --triggers --set-gtid-purged=OFF --skip-add-locks \
     --databases{% for name in db.databases %} "{{ name }}"{% endfor %} \
   | gzip > "${DUMP_DIR}/{{ db.name }}.sql.gz.tmp"
 mv "${DUMP_DIR}/{{ db.name }}.sql.gz.tmp" "${DUMP_DIR}/{{ db.name }}.sql.gz"
