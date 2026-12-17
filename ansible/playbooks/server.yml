@@ -1,0 +1,11 @@
+---
+- name: "Prepare client server"
+  hosts: "{{ target | default('clients') }}"
+  become: true
+  roles:
+    - role: "server_base"
+      tags:
+        - "server_base"
+    - role: "restic_backup"
+      tags:
+        - "restic_backup"

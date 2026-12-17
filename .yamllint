@@ -1,0 +1,10 @@
+---
+extends: "default"
+rules:
+  line-length:
+    max: 160
+  truthy:
+    check-keys: false
+  comments-indentation: false
+  braces:
+    max-spaces-inside: 1

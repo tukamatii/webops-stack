@@ -1,0 +1,59 @@
+---
+- name: "Check that the target OS is supported"
+  ansible.builtin.assert:
+    that:
+      - "ansible_os_family == 'Debian'"
+    fail_msg: "Role supports only Debian and Ubuntu"
+  tags:
+    - "server_base"
+
+- name: "Check that admin SSH keys are set"
+  ansible.builtin.assert:
+    that:
+      - "server_base_admin_ssh_keys | length > 0"
+    fail_msg: "Set server_base_admin_ssh_keys: password login and root login will be disabled"
+  tags:
+    - "server_base"
+
+- name: "Base packages and timezone"
+  ansible.builtin.import_tasks:
+    file: "packages.yml"
+  tags:
+    - "server_base"
+    - "server_base_packages"
+
+- name: "Admin user"
+  ansible.builtin.import_tasks:
+    file: "users.yml"
+  tags:
+    - "server_base"
+    - "server_base_users"
+
+- name: "SSH hardening"
+  ansible.builtin.import_tasks:
+    file: "ssh.yml"
+  tags:
+    - "server_base"
+    - "server_base_ssh"
+
+- name: "Firewall and fail2ban"
+  ansible.builtin.import_tasks:
+    file: "firewall.yml"
+  tags:
+    - "server_base"
+    - "server_base_firewall"
+
+- name: "Automatic security updates"
+  ansible.builtin.import_tasks:
+    file: "updates.yml"
+  tags:
+    - "server_base"
+    - "server_base_updates"
+
+- name: "Docker"
+  ansible.builtin.import_tasks:
+    file: "docker.yml"
+  when: "server_base_docker_enabled | bool"
+  tags:
+    - "server_base"
+    - "server_base_docker"

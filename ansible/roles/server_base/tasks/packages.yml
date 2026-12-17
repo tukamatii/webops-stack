@@ -1,0 +1,14 @@
+---
+- name: "Install base packages"
+  ansible.builtin.package:
+    name: "{{ server_base_packages }}"
+    state: "present"
+    update_cache: true
+  register: "server_base_packages_result"
+  retries: 3
+  delay: 10
+  until: "server_base_packages_result is succeeded"
+
+- name: "Set timezone"
+  community.general.timezone:
+    name: "{{ server_base_timezone }}"

@@ -1,0 +1,19 @@
+---
+- name: "Install unattended-upgrades"
+  ansible.builtin.package:
+    name: "unattended-upgrades"
+    state: "present"
+  register: "server_base_updates_packages_result"
+  retries: 3
+  delay: 10
+  until: "server_base_updates_packages_result is succeeded"
+
+- name: "Enable daily security updates"
+  ansible.builtin.copy:
+    dest: "/etc/apt/apt.conf.d/20auto-upgrades"
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    owner: "root"
+    group: "root"
+    mode: "0644"

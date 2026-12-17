@@ -1,0 +1,10 @@
+.env
+compose/*/data/
+compose/site/site/*
+!compose/site/site/public/
+compose/site/site/public/*
+!compose/site/site/public/index.php
+ansible/inventory/hosts.yml
+ansible/collections/
+ansible/inventory/group_vars/*/vault.yml
+*.retry

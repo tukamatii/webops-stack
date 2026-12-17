@@ -1,0 +1,37 @@
+---
+- name: "Check required variables"
+  ansible.builtin.assert:
+    that:
+      - "restic_backup_repository | length > 0"
+      - "restic_backup_password | length > 0"
+      - "restic_backup_s3_access_key | length > 0"
+      - "restic_backup_s3_secret_key | length > 0"
+      - "(restic_backup_paths | length > 0) or (restic_backup_mariadb_containers | length > 0)"
+    fail_msg: "Set repository, password, S3 keys and at least one path or MariaDB container"
+  tags:
+    - "restic_backup"
+
+- name: "Check that secrets have no single quotes"
+  ansible.builtin.assert:
+    that:
+      - "\"'\" not in restic_backup_repository"
+      - "\"'\" not in restic_backup_password"
+      - "\"'\" not in restic_backup_s3_access_key"
+      - "\"'\" not in restic_backup_s3_secret_key"
+    fail_msg: "Single quotes break /etc/restic/env, generate secrets without them"
+  no_log: true
+  tags:
+    - "restic_backup"
+
+- name: "Install restic and backup script"
+  ansible.builtin.import_tasks:
+    file: "install.yml"
+  tags:
+    - "restic_backup"
+
+- name: "Systemd service and timer"
+  ansible.builtin.import_tasks:
+    file: "timer.yml"
+  tags:
+    - "restic_backup"
+    - "restic_backup_timer"

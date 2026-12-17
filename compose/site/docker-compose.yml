@@ -1,0 +1,88 @@
+---
+name: "${SITE_NAME}"
+
+services:
+  caddy:
+    image: "caddy:2.11.9-alpine"
+    container_name: "${SITE_NAME}-caddy"
+    hostname: "${SITE_NAME}-caddy"
+    restart: "always"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_NAME: "${SITE_NAME}"
+      SITE_DOMAIN: "${SITE_DOMAIN}"
+      SITE_WEBROOT: "${SITE_WEBROOT}"
+      ACME_EMAIL: "${ACME_EMAIL}"
+    volumes:
+      - "./Caddyfile:/etc/caddy/Caddyfile:ro"
+      - "./site:/var/www/site:ro"
+      - "./data/caddy/data:/data"
+      - "./data/caddy/config:/config"
+    networks:
+      - "site-network"
+    depends_on:
+      php:
+        condition: "service_healthy"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: "30s"
+      timeout: "5s"
+      retries: 3
+      start_period: "10s"
+
+  php:
+    build:
+      context: "./php"
+    image: "site-php:8.4.28-1"
+    container_name: "${SITE_NAME}-php"
+    hostname: "${SITE_NAME}-php"
+    restart: "always"
+    environment:
+      DB_HOST: "${SITE_NAME}-mariadb"
+      DB_NAME: "${MARIADB_DATABASE}"
+      DB_USER: "${MARIADB_USER}"
+      DB_PASSWORD: "${MARIADB_PASSWORD}"
+    volumes:
+      - "./site:/var/www/site"
+    networks:
+      - "site-network"
+    depends_on:
+      mariadb:
+        condition: "service_healthy"
+    healthcheck:
+      test: ["CMD-SHELL", "SCRIPT_NAME=/ping SCRIPT_FILENAME=/ping REQUEST_METHOD=GET cgi-fcgi -bind -connect 127.0.0.1:9000 | grep -q pong"]
+      interval: "30s"
+      timeout: "5s"
+      retries: 3
+      start_period: "15s"
+
+  mariadb:
+    image: "mariadb:11.8.10-noble"
+    container_name: "${SITE_NAME}-mariadb"
+    hostname: "${SITE_NAME}-mariadb"
+    restart: "always"
+    environment:
+      MARIADB_ROOT_PASSWORD: "${MARIADB_ROOT_PASSWORD}"
+      MARIADB_DATABASE: "${MARIADB_DATABASE}"
+      MARIADB_USER: "${MARIADB_USER}"
+      MARIADB_PASSWORD: "${MARIADB_PASSWORD}"
+    volumes:
+      - "./data/mariadb:/var/lib/mysql"
+    networks:
+      - "site-network"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: "30s"
+      timeout: "5s"
+      retries: 5
+      start_period: "30s"
+
+networks:
+  site-network:
+    driver: "bridge"
+    ipam:
+      config:
+        - subnet: "${SITE_SUBNET}"

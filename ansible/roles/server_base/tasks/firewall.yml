@@ -1,0 +1,47 @@
+---
+- name: "Install ufw and fail2ban"
+  ansible.builtin.package:
+    name:
+      - "ufw"
+      - "fail2ban"
+      - "python3-systemd"
+    state: "present"
+  register: "server_base_firewall_packages_result"
+  retries: 3
+  delay: 10
+  until: "server_base_firewall_packages_result is succeeded"
+
+- name: "Allow TCP ports"
+  community.general.ufw:
+    rule: "allow"
+    port: "{{ item }}"
+    proto: "tcp"
+  loop: "{{ server_base_firewall_allowed_tcp }}"
+
+- name: "Allow UDP ports"
+  community.general.ufw:
+    rule: "allow"
+    port: "{{ item }}"
+    proto: "udp"
+  loop: "{{ server_base_firewall_allowed_udp }}"
+
+- name: "Deny other incoming traffic and enable ufw"
+  community.general.ufw:
+    state: "enabled"
+    policy: "deny"
+    direction: "incoming"
+
+- name: "Configure fail2ban for sshd"
+  ansible.builtin.template:
+    src: "jail.local.j2"
+    dest: "/etc/fail2ban/jail.local"
+    owner: "root"
+    group: "root"
+    mode: "0644"
+  notify: "Restart fail2ban"
+
+- name: "Enable fail2ban"
+  ansible.builtin.service:
+    name: "fail2ban"
+    enabled: true
+    state: "started"

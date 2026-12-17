@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+DUMP_DIR="{{ restic_backup_dump_dir }}"
+HEALTHCHECK_URL="{{ restic_backup_healthcheck_url }}"
+MARIADB_CONTAINERS=({% for c in restic_backup_mariadb_containers %}"{{ c }}" {% endfor %})
+BACKUP_PATHS=({% for p in restic_backup_paths %}"{{ p }}" {% endfor %})
+
+if [[ -z "${RESTIC_REPOSITORY:-}" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source /etc/restic/env
+  set +a
+fi
+
+ping_healthcheck() {
+  [[ -n "$HEALTHCHECK_URL" ]] || return 0
+  curl -fsS -m 10 --retry 3 -o /dev/null "${HEALTHCHECK_URL}$1" || true
+}
+
+on_error() {
+  echo "backup failed at line $1" >&2
+  ping_healthcheck "/fail"
+}
+trap 'on_error $LINENO' ERR
+
+ping_healthcheck "/start"
+
+for container in "${MARIADB_CONTAINERS[@]}"; do
+  echo "dumping databases from ${container}"
+  docker exec "$container" sh -c \
+    'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb-dump -uroot --all-databases --single-transaction --routines --events' \
+    | gzip > "${DUMP_DIR}/${container}.sql.gz.tmp"
+  mv "${DUMP_DIR}/${container}.sql.gz.tmp" "${DUMP_DIR}/${container}.sql.gz"
+done
+
+if ! restic cat config > /dev/null 2>&1; then
+  echo "initializing repository"
+  restic init
+fi
+
+restic backup --tag auto --exclude-file /etc/restic/excludes "${BACKUP_PATHS[@]}" "$DUMP_DIR"
+
+restic forget --prune --tag auto \
+  --keep-daily "{{ restic_backup_keep_daily }}" \
+  --keep-weekly "{{ restic_backup_keep_weekly }}" \
+  --keep-monthly "{{ restic_backup_keep_monthly }}"
+
+restic check --read-data-subset "{{ restic_backup_check_subset }}"
+
+ping_healthcheck ""
+echo "backup finished"

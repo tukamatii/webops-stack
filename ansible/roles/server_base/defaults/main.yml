@@ -1,0 +1,23 @@
+---
+server_base_timezone: "Europe/Moscow"
+server_base_admin_user: "ops"
+server_base_admin_ssh_keys: []
+server_base_packages:
+  - "ca-certificates"
+  - "curl"
+  - "gnupg"
+  - "htop"
+  - "jq"
+  - "rsync"
+  - "vim"
+server_base_firewall_allowed_tcp:
+  - "22"
+  - "80"
+  - "443"
+server_base_firewall_allowed_udp:
+  - "443"
+server_base_fail2ban_bantime: "1h"
+server_base_fail2ban_maxretry: 5
+server_base_docker_enabled: true
+server_base_docker_log_max_size: "20m"
+server_base_docker_log_max_file: 3

@@ -1,0 +1,53 @@
+---
+- name: "Install restic and curl"
+  ansible.builtin.package:
+    name:
+      - "restic"
+      - "curl"
+    state: "present"
+    update_cache: true
+  register: "restic_backup_packages_result"
+  retries: 3
+  delay: 10
+  until: "restic_backup_packages_result is succeeded"
+
+- name: "Create restic config directory"
+  ansible.builtin.file:
+    path: "/etc/restic"
+    state: "directory"
+    owner: "root"
+    group: "root"
+    mode: "0700"
+
+- name: "Create database dump directory"
+  ansible.builtin.file:
+    path: "{{ restic_backup_dump_dir }}"
+    state: "directory"
+    owner: "root"
+    group: "root"
+    mode: "0700"
+
+- name: "Write restic environment file"
+  ansible.builtin.template:
+    src: "restic.env.j2"
+    dest: "/etc/restic/env"
+    owner: "root"
+    group: "root"
+    mode: "0600"
+  no_log: true
+
+- name: "Write exclude list"
+  ansible.builtin.template:
+    src: "excludes.j2"
+    dest: "/etc/restic/excludes"
+    owner: "root"
+    group: "root"
+    mode: "0600"
+
+- name: "Install backup script"
+  ansible.builtin.template:
+    src: "restic-backup.sh.j2"
+    dest: "/usr/local/bin/restic-backup"
+    owner: "root"
+    group: "root"
+    mode: "0750"

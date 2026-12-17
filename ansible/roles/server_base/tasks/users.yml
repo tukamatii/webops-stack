@@ -1,0 +1,27 @@
+---
+- name: "Create admin user"
+  ansible.builtin.user:
+    name: "{{ server_base_admin_user }}"
+    shell: "/bin/bash"
+    groups:
+      - "sudo"
+    append: true
+    password: "!"
+    update_password: "on_create"
+    state: "present"
+
+- name: "Set admin authorized keys"
+  ansible.posix.authorized_key:
+    user: "{{ server_base_admin_user }}"
+    key: "{{ server_base_admin_ssh_keys | join('\n') }}"
+    exclusive: true
+    state: "present"
+
+- name: "Allow admin user to sudo without password"
+  ansible.builtin.template:
+    src: "sudoers_admin.j2"
+    dest: "/etc/sudoers.d/90-{{ server_base_admin_user }}"
+    owner: "root"
+    group: "root"
+    mode: "0440"
+    validate: "/usr/sbin/visudo -cf %s"

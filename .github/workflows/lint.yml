@@ -1,0 +1,43 @@
+---
+name: "lint"
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: "read"
+
+jobs:
+  lint:
+    runs-on: "ubuntu-24.04"
+    steps:
+      - uses: "actions/checkout@v7"
+
+      - uses: "actions/setup-python@v7"
+        with:
+          python-version: "3.13"
+
+      - name: "Install linters"
+        run: "pip install ansible-core ansible-lint yamllint"
+
+      - name: "yamllint"
+        run: "yamllint ."
+
+      - name: "Install collections"
+        working-directory: "ansible"
+        run: "ansible-galaxy collection install -r requirements.yml -p collections"
+
+      - name: "ansible-lint"
+        working-directory: "ansible"
+        run: "ansible-lint"
+
+      - name: "Playbook syntax"
+        working-directory: "ansible"
+        run: "cp inventory/hosts.example.yml inventory/hosts.yml && ansible-playbook playbooks/server.yml --syntax-check"
+
+      - name: "Compose config"
+        run: |
+          cp compose/site/.env.example compose/site/.env
+          docker compose -f compose/site/docker-compose.yml config -q
+          docker compose -f compose/monitoring/docker-compose.yml config -q
