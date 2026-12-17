@@ -26,7 +26,7 @@ jobs:
 
       - name: "Install collections"
         working-directory: "ansible"
-        run: "ansible-galaxy collection install -r requirements.yml -p collections"
+        run: "ansible-galaxy collection install -r requirements.yml"
 
       - name: "ansible-lint"
         working-directory: "ansible"

@@ -11,13 +11,6 @@
   delay: 10
   until: "server_base_firewall_packages_result is succeeded"
 
-- name: "Rate-limit SSH from anywhere"
-  community.general.ufw:
-    rule: "limit"
-    port: "22"
-    proto: "tcp"
-  when: "server_base_firewall_ssh_sources | length == 0"
-
 - name: "Allow SSH only from trusted addresses"
   community.general.ufw:
     rule: "allow"
@@ -25,6 +18,28 @@
     proto: "tcp"
     from_ip: "{{ item }}"
   loop: "{{ server_base_firewall_ssh_sources }}"
+
+- name: "Rate-limit SSH from anywhere"
+  community.general.ufw:
+    rule: "limit"
+    port: "22"
+    proto: "tcp"
+  when: "server_base_firewall_ssh_sources | length == 0"
+
+- name: "Remove SSH rate-limit rule open to anywhere"
+  community.general.ufw:
+    rule: "limit"
+    port: "22"
+    proto: "tcp"
+    delete: true
+  when: "server_base_firewall_ssh_sources | length > 0"
+
+- name: "Remove plain SSH allow rule open to anywhere"
+  community.general.ufw:
+    rule: "allow"
+    port: "22"
+    proto: "tcp"
+    delete: true
 
 - name: "Allow TCP ports"
   community.general.ufw:

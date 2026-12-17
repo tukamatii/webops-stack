@@ -4,3 +4,4 @@ exclude_paths:
   - "compose/"
   - ".github/"
   - "ansible/collections/"
+  - "collections/"
