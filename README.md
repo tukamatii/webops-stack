@@ -105,6 +105,33 @@
 - Тестовая страница `site/public/index.php` показывает, что PHP и БД отвечают. Её нужно заменить файлами сайта.
 - После правки Caddyfile нужен `docker compose restart caddy`, а не `caddy reload`. rsync заменяет файл новым, а Docker держит в контейнере старую версию, пока контейнер не перезапущен.
 
+## Дополнительные статичные сайты
+
+Тот же Caddy может отдавать статичные сайты рядом с основным, например визитку или страницу статуса. Отдельный сервер и второй Caddy для этого не нужны.
+
+- В конце `Caddyfile` стоит `import /etc/caddy/sites/*.caddy`. Пока папка `sites` пустая, Caddy пишет предупреждение `No files matching import glob pattern`, основной сайт работает как раньше.
+- Папки `sites` и `static` подключены в контейнер только на чтение: `sites` в `/etc/caddy/sites`, `static` в `/srv/static`.
+
+Чтобы добавить сайт:
+
+```bash
+ssh client-shop 'install -d -m 755 /opt/site/static/example'
+rsync -a --delete --chmod=D755,F644 ./public/ client-shop:/opt/site/static/example/
+rsync --chmod=F644 example.caddy client-shop:/opt/site/sites/example.caddy
+ssh client-shop 'cd /opt/site && docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile'
+```
+
+Минимальный `example.caddy`:
+
+```
+static.example.com {
+	root * /srv/static/example
+	file_server
+}
+```
+
+Папка `sites` подключена целиком, поэтому Caddy видит новые и заменённые файлы без перезапуска, и хватает `caddy reload`. Если новый конфиг с ошибкой, reload отказывает и Caddy продолжает работать со старым. Заголовки безопасности из основного сайта на дополнительные не распространяются, каждый файл в `sites` задаёт свои. Сертификат для нового имени Caddy получает сам, если A-запись уже указывает на сервер.
+
 ## WordPress и WooCommerce
 
 Режим включается файлом `docker-compose.wordpress.yml` поверх основного. Проверено на WordPress 7.1.5, WooCommerce 11.3.2, PHP 8.5 и облачной MySQL 8.4 Timeweb.

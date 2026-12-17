@@ -8,3 +8,7 @@ ansible/inventory/hosts.yml
 ansible/collections/
 ansible/inventory/group_vars/*/vault.yml
 *.retry
+compose/site/sites/*
+!compose/site/sites/.gitkeep
+compose/site/static/*
+!compose/site/static/.gitkeep

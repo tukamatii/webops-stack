@@ -46,3 +46,15 @@ jobs:
           cp wordpress/.env.example .env
           docker compose config -q
           docker compose config --services | grep -qx "wp-cron"
+
+      - name: "Caddyfile"
+        run: |
+          cd compose/site
+          run_validate() {
+            docker run --rm -e SITE_DOMAIN=example.com -e SITE_WEBROOT=/var/www/site/public -e SITE_NAME=demo -e ACME_EMAIL=ops@example.com \
+              -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$PWD/sites:/etc/caddy/sites:ro" \
+              caddy:2.11.9-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          }
+          run_validate
+          printf 'static.example.com {\n\troot * /srv/static/example\n\tfile_server\n}\n' > sites/example.caddy
+          run_validate

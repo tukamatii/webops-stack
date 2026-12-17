@@ -30,6 +30,8 @@ services:
       ACME_EMAIL: "${ACME_EMAIL}"
     volumes:
       - "./Caddyfile:/etc/caddy/Caddyfile:ro"
+      - "./sites:/etc/caddy/sites:ro"
+      - "./static:/srv/static:ro"
       - "./site:/var/www/site:ro"
       - "./data/caddy/data:/data"
       - "./data/caddy/config:/config"
