@@ -10,7 +10,7 @@
 | --- | --- |
 | `ansible/roles/server_base` | Усиленная защита сервера по мотивам CIS Benchmark: вход только по ключу, современная криптография SSH, ufw и fail2ban, sysctl и модули ядра, auditd, автоматические обновления, Docker с безопасными настройками по умолчанию. Подробности в [README роли](ansible/roles/server_base/README.md) |
 | `ansible/roles/restic_backup` | Ежедневный бэкап через restic в S3: дамп MySQL из контейнера, файлы сайта, ротация снапшотов, выборочная проверка данных, пинг в healthchecks |
-| `compose/site` | Сайт: Caddy (автоматический HTTPS), PHP-FPM 8.5 с типовыми расширениями и WP-CLI, MySQL 9.7 LTS или облачная БД. Отдельный режим для WordPress и WooCommerce с кодом только на чтение |
+| `compose/site` | Сайт: Caddy (автоматический HTTPS), PHP-FPM 8.5 с типовыми расширениями и WP-CLI, MySQL 8.4 LTS (та же ветка, что у облачной БД Timeweb) или облачная БД. Отдельный режим для WordPress и WooCommerce с кодом только на чтение |
 | `compose/monitoring` | Gatus: проверки сайтов, сертификатов, доменов и SSH, описанные в YAML, уведомления в Telegram |
 
 ## Требования
