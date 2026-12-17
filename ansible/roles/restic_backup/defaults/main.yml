@@ -3,6 +3,7 @@ restic_backup_repository: ""
 restic_backup_password: ""
 restic_backup_s3_access_key: ""
 restic_backup_s3_secret_key: ""
+restic_backup_s3_region: ""
 restic_backup_paths: []
 restic_backup_exclude:
   - "*/cache/*"
@@ -18,3 +19,4 @@ restic_backup_check_subset: "5%"
 restic_backup_on_calendar: "*-*-* 03:30:00"
 restic_backup_randomized_delay: "30m"
 restic_backup_healthcheck_url: ""
+restic_backup_timeout: "4h"

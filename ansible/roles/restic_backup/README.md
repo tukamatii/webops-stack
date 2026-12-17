@@ -33,6 +33,7 @@
 | `restic_backup_password` | Пароль шифрования репозитория, хранить в vault | `""` |
 | `restic_backup_s3_access_key` | Access key S3 | `""` |
 | `restic_backup_s3_secret_key` | Secret key S3 | `""` |
+| `restic_backup_s3_region` | Регион S3. Нужен провайдерам, у которых регион не `us-east-1`, например `ru-1` в Timeweb, иначе запросы отвергаются с `SignatureDoesNotMatch` | `""` |
 | `restic_backup_paths` | Каталоги и файлы для бэкапа | `[]` |
 | `restic_backup_exclude` | Шаблоны исключений | `*/cache/* */node_modules/*` |
 | `restic_backup_mysql_containers` | Контейнеры MySQL для дампа | `[]` |
@@ -46,6 +47,7 @@
 | `restic_backup_on_calendar` | Расписание systemd | `*-*-* 03:30:00` |
 | `restic_backup_randomized_delay` | Случайная задержка старта | `30m` |
 | `restic_backup_healthcheck_url` | URL пинга healthchecks, пусто — без пинга | `""` |
+| `restic_backup_timeout` | Предел времени одного запуска. restic долго повторяет запросы при ошибках S3, без предела сервис может висеть часами | `4h` |
 
 ## Теги
 

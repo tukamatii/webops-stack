@@ -7,5 +7,6 @@ After=network-online.target docker.service
 Type=oneshot
 EnvironmentFile=/etc/restic/env
 ExecStart=/usr/local/bin/restic-backup
+TimeoutStartSec={{ restic_backup_timeout }}
 Nice=10
 IOSchedulingClass=idle
