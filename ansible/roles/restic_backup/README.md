@@ -36,7 +36,7 @@
 | `restic_backup_paths` | Каталоги и файлы для бэкапа | `[]` |
 | `restic_backup_exclude` | Шаблоны исключений | `*/cache/* */node_modules/*` |
 | `restic_backup_mysql_containers` | Контейнеры MySQL для дампа | `[]` |
-| `restic_backup_mysql_remote` | Облачные базы: список словарей `name`, `host`, `port`, `user`, `password`, `databases` | `[]` |
+| `restic_backup_mysql_remote` | Облачные базы: список словарей `name`, `host`, `port`, `user`, `password`, `databases`, `ssl_mode`, `ssl_ca` | `[]` |
 | `restic_backup_mysql_client_image` | Образ с `mysqldump` для облачных баз, версия как у сервера | `mysql:8.4.13-oraclelinux9` |
 | `restic_backup_dump_dir` | Каталог дампов | `/var/backups/db` |
 | `restic_backup_keep_daily` | Сколько дневных снапшотов хранить | `7` |
@@ -79,5 +79,7 @@
             databases:
               - "shop"
 ```
+
+Соединение с облачной базой по умолчанию шифруется (`ssl_mode: REQUIRED`). Если провайдер выдаёт CA-сертификат, его стоит передать в `ssl_ca` (текст PEM) и поставить `ssl_mode: VERIFY_IDENTITY`: тогда клиент проверит, что подключился именно к базе провайдера.
 
 Пользователю облачной базы хватает прав на чтение своей базы: дамп идёт с `--single-transaction --no-tablespaces`, без глобальных привилегий.

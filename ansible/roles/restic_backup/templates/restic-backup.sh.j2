@@ -38,6 +38,9 @@ done
 echo "dumping remote database {{ db.name }}"
 docker run --rm --network host \
   -v "/etc/restic/mysql-{{ db.name }}.cnf:/etc/mysql-client.cnf:ro" \
+{% if db.ssl_ca is defined %}
+  -v "/etc/restic/mysql-{{ db.name }}-ca.pem:/etc/mysql-ca.pem:ro" \
+{% endif %}
   "{{ restic_backup_mysql_client_image }}" \
   mysqldump --defaults-extra-file=/etc/mysql-client.cnf --single-transaction --no-tablespaces \
     --routines --events --triggers --set-gtid-purged=OFF \

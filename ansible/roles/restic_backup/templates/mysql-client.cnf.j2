@@ -3,3 +3,7 @@ host={{ item.host }}
 port={{ item.port | default(3306) }}
 user={{ item.user }}
 password="{{ item.password }}"
+ssl-mode={{ item.ssl_mode | default('REQUIRED') }}
+{% if item.ssl_ca is defined %}
+ssl-ca=/etc/mysql-ca.pem
+{% endif %}

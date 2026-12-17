@@ -64,6 +64,17 @@
     label: "{{ item.name }}"
   no_log: true
 
+- name: "Write CA certificates for remote MySQL databases"
+  ansible.builtin.copy:
+    content: "{{ item.ssl_ca }}"
+    dest: "/etc/restic/mysql-{{ item.name }}-ca.pem"
+    owner: "root"
+    group: "root"
+    mode: "0644"
+  loop: "{{ restic_backup_mysql_remote | selectattr('ssl_ca', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+
 - name: "Pull MySQL client image for remote dumps"
   ansible.builtin.command:
     cmd: "docker pull {{ restic_backup_mysql_client_image }}"
