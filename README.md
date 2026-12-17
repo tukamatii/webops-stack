@@ -10,7 +10,7 @@
 | --- | --- |
 | `ansible/roles/server_base` | Усиленная защита сервера по мотивам CIS Benchmark: вход только по ключу, современная криптография SSH, ufw и fail2ban, sysctl и модули ядра, auditd, автоматические обновления, Docker с безопасными настройками по умолчанию. Подробности в [README роли](ansible/roles/server_base/README.md) |
 | `ansible/roles/restic_backup` | Ежедневный бэкап через restic в S3: дамп MySQL из контейнера, файлы сайта, ротация снапшотов, выборочная проверка данных, пинг в healthchecks |
-| `compose/site` | Сайт: Caddy (автоматический HTTPS), PHP-FPM 8.5 с типовыми расширениями, MySQL 9.7 LTS |
+| `compose/site` | Сайт: Caddy (автоматический HTTPS), PHP-FPM 8.5 с типовыми расширениями и WP-CLI, MySQL 9.7 LTS или облачная БД. Отдельный режим для WordPress и WooCommerce с кодом только на чтение |
 | `compose/monitoring` | Gatus: проверки сайтов, сертификатов, доменов и SSH, описанные в YAML, уведомления в Telegram |
 
 ## Требования
@@ -83,11 +83,13 @@
 
    С облачной БД контейнер MySQL не запускается, а `MYSQL_ROOT_PASSWORD` не используется. Облачную базу стоит подключать только через приватную сеть, без публичного IP.
 
-   Для WordPress корень сайта совпадает с каталогом, поэтому нужно `SITE_WEBROOT="/var/www/site"`. Затем:
+   Затем:
 
    ```bash
    docker compose up -d --build --wait
    ```
+
+   Для WordPress шаги другие, они описаны в разделе [WordPress и WooCommerce](#wordpress-и-woocommerce).
 
 7. Бэкап БД: для MySQL в контейнере его имя (`${SITE_NAME}-mysql`) указывается в `restic_backup_mysql_containers`, для облачной БД адрес и учётка задаются в `restic_backup_mysql_remote`.
 
@@ -95,12 +97,99 @@
 
 - HTTPS-сертификат Caddy получает и продлевает сам.
 - Включены сжатие zstd/gzip и заголовки HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`. Заголовки `Server`, `X-Powered-By` и `Via` убраны.
-- `.git`, `.env`, `.htaccess`, `composer.json` отдают 404.
-- PHP 8.5: OPcache (в 8.5 встроен в ядро), загрузка файлов до 64 МБ, расширения `bcmath exif gd intl mysqli pdo_mysql zip`.
+- `.git`, `.env`, `.htaccess` на любой глубине, `composer.json` отдают 404.
+- PHP 8.5: OPcache (в 8.5 встроен в ядро), загрузка файлов до 64 МБ, расширения `bcmath exif gd intl mysqli pdo_mysql zip`. PHP-FPM исполняет только файлы `.php`.
 - У каждого контейнера есть healthcheck. Caddy стартует после PHP, PHP после MySQL.
 - Контейнеры запущены с корневой ФС только на чтение, без всех capabilities, кроме нужных (Caddy: порты ниже 1024; PHP и MySQL: смена пользователя), и с `no-new-privileges`. PHP-воркеры работают от `www-data`, MySQL от `mysql`. Каталоги для записи: файлы сайта, данные БД и `/tmp` в памяти.
 - Порты 80 и 443 опубликованы явно на `0.0.0.0` и `[::]`. Остальные порты на сервере по умолчанию публикуются только на localhost.
 - Тестовая страница `site/public/index.php` показывает, что PHP и БД отвечают. Её нужно заменить файлами сайта.
+- После правки Caddyfile нужен `docker compose restart caddy`, а не `caddy reload`. rsync заменяет файл новым, а Docker держит в контейнере старую версию, пока контейнер не перезапущен.
+
+## WordPress и WooCommerce
+
+Режим включается файлом `docker-compose.wordpress.yml` поверх основного. Проверено на WordPress 7.1.5, WooCommerce 11.3.2, PHP 8.5 и облачной MySQL 8.4 Timeweb.
+
+### Что настроено
+
+| Мера | Зачем |
+| --- | --- |
+| Код WordPress, плагины и темы принадлежат root и подключены в PHP только на чтение | Взломанный плагин или подобранный пароль администратора не дадут записать веб-шелл или поправить код |
+| Запись разрешена только в `wp-content/uploads`, исполнять PHP оттуда Caddy не даёт | Загрузка файла через форму не превращается в выполнение кода |
+| `wp-config.php` лежит над корнем сайта, все секреты (БД, соли) берутся из `.env` | Конфиг не отдаётся по HTTP ни при какой ошибке и хранится в git без секретов |
+| `DISALLOW_FILE_MODS`, `DISALLOW_FILE_EDIT`, автообновления выключены | Обновления идут только через WP-CLI после проверки, а не сами по себе ночью |
+| Отдельный контейнер `wp-cron` запускает задачи раз в минуту, `DISABLE_WP_CRON` | WooCommerce (Action Scheduler) работает по расписанию, а не по визитам посетителей |
+| Закрыты `xmlrpc.php`, `readme.html`, `license.txt`, `wp-config*`, `debug.log` | Нет точки для перебора паролей через XML-RPC и нет утечки версии |
+| Список пользователей (`?author=`, `/wp-json/wp/v2/users`) скрыт от неавторизованных | Логин администратора не узнать со стороны |
+| Закрыты `uploads/woocommerce_uploads` и `uploads/wc-logs` | WooCommerce защищает их только через `.htaccess`, который Caddy не читает: без этого платные файлы и логи заказов доступны всем |
+| mu-плагин `webops-hardening` убирает метатег `generator` и выключает XML-RPC | Сканеры не видят точные версии WordPress и WooCommerce |
+| Плагины Two Factor и Limit Login Attempts Reloaded | Второй фактор для администраторов и блокировка перебора пароля по IP |
+| Подключение к облачной БД по TLS (`DB_SSL="true"`) | Пароли и данные заказов не идут открытым текстом даже по приватной сети |
+| Статика из `wp-content` и `wp-includes` кэшируется браузером на 30 дней | WordPress добавляет к файлам `?ver=`, поэтому кэш сбрасывается при обновлении |
+
+### Установка
+
+1. Развернуть стек как в шаге 6 выше, но взять `.env` из `wordpress/.env.example` и задать соли: восемь переменных `WP_*_KEY` и `WP_*_SALT`, каждая из 64 букв и цифр. Символ `$` в `.env` не подходит, его съест подстановка переменных Compose.
+
+2. Подготовить каталог сайта:
+
+   ```bash
+   cd /opt/site
+   sudo chown -R root:root site
+   sudo install -d -o 33 -g 33 -m 755 site/public/wp-content/uploads
+   sudo install -o root -g root -m 644 wordpress/wp-config.php site/wp-config.php
+   sudo install -d -o root -g root -m 755 site/public/wp-content/mu-plugins
+   sudo install -o root -g root -m 644 wordpress/mu-plugins/webops-hardening.php site/public/wp-content/mu-plugins/
+   ```
+
+   Каталог `uploads` нужно создать до запуска. Иначе Docker создаст его сам от root, и PHP не сможет туда писать.
+
+3. Скачать WordPress и установить его:
+
+   ```bash
+   docker compose build php
+   docker compose run --rm wp core download --version=7.1.5 --locale=ru_RU
+   docker compose run --rm wp core verify-checksums --version=7.1.5 --locale=ru_RU
+   docker compose run --rm -T wp core install --url="https://shop.example.ru" --title="Магазин" \
+     --admin_user=shop-admin --admin_email=admin@example.ru --skip-email --prompt=admin_password >/dev/null < password-file
+   ```
+
+   Пароль администратора передаётся через stdin. `--prompt` выводит прочитанное значение на экран, поэтому вывод команды отправляется в `/dev/null`.
+
+4. Плагины, затем запуск:
+
+   ```bash
+   docker compose run --rm wp plugin install woocommerce --version=11.3.2
+   docker compose run --rm wp language plugin install woocommerce ru_RU
+   docker compose run --rm --user 33:33 wp plugin activate woocommerce
+   docker compose up -d --wait
+   ```
+
+### Два режима WP-CLI
+
+| Команда | Кто | Что может |
+| --- | --- | --- |
+| `docker compose run --rm wp ...` | root | Менять код: ставить и обновлять ядро, плагины, темы, переводы. В `uploads` писать не может |
+| `docker compose run --rm --user 33:33 wp ...` | `www-data` | Работать с контентом и настройками: активация плагинов, товары, заказы, опции. Код менять не может |
+
+Активировать плагины нужно от `www-data`: при активации WooCommerce создаёт свои каталоги в `uploads`.
+
+### Обновления
+
+```bash
+docker compose run --rm wp core update --minor
+docker compose run --rm wp plugin update --all --dry-run
+docker compose run --rm wp plugin update woocommerce --version=<версия>
+docker compose run --rm --user 33:33 wp core update-db
+docker compose run --rm --user 33:33 wp wc update
+```
+
+Мажорную версию WordPress ставить, когда WooCommerce указал её в `Tested up to`. Перед обновлением сделать внеплановый бэкап: `sudo systemctl start restic-backup.service`.
+
+### Ограничения
+
+- Почта не отправляется: в контейнере нет `sendmail`. Для писем о заказах нужен SMTP-плагин с почтовым сервисом (Unisender Go, Postmark, Яндекс 360).
+- Кэша страниц и объектов нет, первый байт отдаётся примерно за 0,5 с. Для нагруженного магазина добавляется Redis и кэш страниц.
+- Site Health в админке пишет, что автообновления выключены. Это сделано намеренно.
 
 ## Бэкапы
 

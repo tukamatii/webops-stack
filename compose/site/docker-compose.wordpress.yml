@@ -1,0 +1,82 @@
+---
+x-wordpress-env: &wordpress-env
+  SITE_DOMAIN: "${SITE_DOMAIN}"
+  DB_HOST: "${DB_HOST}"
+  DB_NAME: "${DB_NAME}"
+  DB_USER: "${DB_USER}"
+  DB_PASSWORD: "${DB_PASSWORD}"
+  DB_SSL: "${DB_SSL}"
+  WP_AUTH_KEY: "${WP_AUTH_KEY}"
+  WP_SECURE_AUTH_KEY: "${WP_SECURE_AUTH_KEY}"
+  WP_LOGGED_IN_KEY: "${WP_LOGGED_IN_KEY}"
+  WP_NONCE_KEY: "${WP_NONCE_KEY}"
+  WP_AUTH_SALT: "${WP_AUTH_SALT}"
+  WP_SECURE_AUTH_SALT: "${WP_SECURE_AUTH_SALT}"
+  WP_LOGGED_IN_SALT: "${WP_LOGGED_IN_SALT}"
+  WP_NONCE_SALT: "${WP_NONCE_SALT}"
+
+x-wordpress-runtime-volumes: &wordpress-runtime-volumes
+  - "./site:/var/www/site:ro"
+  - "./site/public/wp-content/uploads:/var/www/site/public/wp-content/uploads"
+
+services:
+  php:
+    environment: *wordpress-env
+    volumes: *wordpress-runtime-volumes
+
+  wp-cron:
+    image: "site-php:8.5.13-2"
+    container_name: "${SITE_NAME}-wp-cron"
+    hostname: "${SITE_NAME}-wp-cron"
+    restart: "always"
+    user: "33:33"
+    read_only: true
+    tmpfs:
+      - "/tmp:size=64m,mode=1777"
+    cap_drop:
+      - "ALL"
+    security_opt:
+      - "no-new-privileges:true"
+    environment: *wordpress-env
+    volumes: *wordpress-runtime-volumes
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["while :; do wp --path=/var/www/site/public cron event run --due-now --quiet && touch /tmp/heartbeat; sleep 60; done"]
+    networks:
+      - "site-network"
+    depends_on:
+      php:
+        condition: "service_healthy"
+    healthcheck:
+      test: ["CMD-SHELL", "test -n \"$$(find /tmp/heartbeat -mmin -3 2>/dev/null)\""]
+      interval: "60s"
+      timeout: "5s"
+      retries: 3
+      start_period: "120s"
+
+  wp:
+    image: "site-php:8.5.13-2"
+    profiles:
+      - "tools"
+    container_name: "${SITE_NAME}-wp"
+    hostname: "${SITE_NAME}-wp"
+    restart: "no"
+    user: "0:0"
+    read_only: true
+    tmpfs:
+      - "/tmp:size=512m,mode=1777"
+    cap_drop:
+      - "ALL"
+    security_opt:
+      - "no-new-privileges:true"
+    environment: *wordpress-env
+    volumes:
+      - "./site:/var/www/site"
+    entrypoint: ["wp", "--allow-root", "--path=/var/www/site/public"]
+    networks:
+      - "site-network"
+    healthcheck:
+      test: ["CMD", "wp", "--allow-root", "cli", "version"]
+      interval: "30s"
+      timeout: "5s"
+      retries: 3
+      start_period: "5s"

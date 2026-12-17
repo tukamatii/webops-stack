@@ -48,7 +48,7 @@ services:
   php:
     build:
       context: "./php"
-    image: "site-php:8.5.13-1"
+    image: "site-php:8.5.13-2"
     container_name: "${SITE_NAME}-php"
     hostname: "${SITE_NAME}-php"
     restart: "always"

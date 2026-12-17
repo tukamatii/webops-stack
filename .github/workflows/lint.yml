@@ -38,7 +38,11 @@ jobs:
 
       - name: "Compose config"
         run: |
-          cp compose/site/.env.example compose/site/.env
           cp compose/monitoring/.env.example compose/monitoring/.env
-          docker compose -f compose/site/docker-compose.yml config -q
           docker compose -f compose/monitoring/docker-compose.yml config -q
+          cd compose/site
+          cp .env.example .env
+          docker compose config -q
+          cp wordpress/.env.example .env
+          docker compose config -q
+          docker compose config --services | grep -qx "wp-cron"

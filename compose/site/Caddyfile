@@ -6,8 +6,20 @@
 	root * {$SITE_WEBROOT}
 	encode zstd gzip
 
-	@hidden path /.git* /.env* /.ht* /composer.json /composer.lock /wp-config.php.bak
+	@hidden path */.git* */.env* */.ht* /composer.json /composer.lock /wp-config* /xmlrpc.php /readme.html /license.txt /wp-content/debug.log /wp-content/uploads/woocommerce_uploads/* /wp-content/uploads/wc-logs/*
 	respond @hidden 404
+
+	@uploads_php path_regexp uploads_php (?i)^/wp-content/uploads/.*\.(php|phtml|phar)
+	respond @uploads_php 404
+
+	@user_enum `(path('/wp-json/wp/v2/users*') || {http.request.uri.query}.matches('(?i)(^|&)(author=|rest_route=(/|%2F)wp(/|%2F)v2(/|%2F)users)')) && !header_regexp('wplogin', 'Cookie', 'wordpress_logged_in_')`
+	respond @user_enum 404
+
+	@static {
+		path /wp-content/* /wp-includes/*
+		path_regexp static (?i)\.(css|js|mjs|svg|png|jpe?g|gif|webp|avif|ico|woff2?)$
+	}
+	header @static Cache-Control "public, max-age=2592000"
 
 	header {
 		defer
